@@ -22,6 +22,8 @@ export default defineConfig({
     // 也变重了，5s 默认 testTimeout 同样吃紧。
     hookTimeout: 240_000,
     testTimeout: 15_000,
+    // findBy*/waitFor 的 1s 默认上限在满载机器上不够用，见该文件注释。
+    setupFiles: ["src/tests/setup-testing-library.ts"],
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     exclude: ["**/*.integration.test.ts"],
   },

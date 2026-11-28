@@ -28,10 +28,24 @@ function normalizeConnectionString(raw: string): string {
  * function whose whole budget is 1 GB. Reading it through this keeps a typo
  * from doubling the pool.
  */
-function poolSize(raw: string | undefined): number {
+export function poolSize(raw: string | undefined): number {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed < 1) return 5;
   return Math.min(Math.floor(parsed), 10);
+}
+
+/**
+ * `PG_POOL_MIN`，夹在 `max` 以内。
+ *
+ * 数据库和函数不在同一地域时，一条新连接要付三个往返才轮到第一条语句：
+ * TCP 握手、PostgreSQL StartupMessage、认证。默认 `min: 0` 加上 30s 空闲回收，
+ * 意味着稀疏流量下**大部分请求都在重连**——那三个往返每次都要再付一遍。
+ * 留两条热连接把这个成本变成一次性。`0` 是合法值，也是 pg-pool 的默认。
+ */
+export function poolMin(raw: string | undefined, max: number): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) return Math.min(2, max);
+  return Math.min(Math.floor(parsed), max);
 }
 
 function createDb() {
@@ -44,10 +58,16 @@ function createDb() {
     );
   }
 
+  const max = poolSize(process.env.PG_POOL_MAX);
+
   const pool = new Pool({
     connectionString: normalizeConnectionString(raw),
-    max: poolSize(process.env.PG_POOL_MAX),
-    idleTimeoutMillis: 30_000,
+    max,
+    min: poolMin(process.env.PG_POOL_MIN, max),
+    // 30s 是按「数据库同机房」定的。这台库在另一个地域，连接一断就要用三个
+    // 往返重建，所以宁可让空闲连接多待一会儿：一分钟的静默之后再来请求，
+    // 应该直接拿现成的连接，而不是重新握手。
+    idleTimeoutMillis: 300_000,
     connectionTimeoutMillis: 10_000,
     // D1 timed every statement for us; PostgreSQL does not. Without a ceiling a
     // statement that waits on a lock holds its connection for as long as the

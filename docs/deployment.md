@@ -113,6 +113,7 @@ Makers 控制台 → 新建项目 → 导入 Git 仓库 → 选本仓库的 `mai
 | `UMAMI_USERNAME` / `UMAMI_PASSWORD` | 否 | 3.4.0 之前的自托管 umami 用账号密码换 token；不要和 `UMAMI_API_KEY` 同时配 |
 | `TURNSTILE_SECRET_KEY` / `VITE_TURNSTILE_SITE_KEY` | 否 | 评论等人机验证，两个要一起配；都不填则静默放行 |
 | `PG_POOL_MAX` | 否 | 连接池上限，默认 5。实例多时别调高 |
+| `PG_POOL_MIN` | 否 | 保活的空闲连接数，默认 2，夹在 `PG_POOL_MAX` 以内，填 `0` 即不保活。**数据库与云函数不同地域时值得留着**：一条新连接要多付三个往返（TCP、PostgreSQL 启动、认证）才轮到第一条语句，而这段等待照样计入 GB-s |
 | `UPDATE_CHECK_REPO` | 否 | `owner/repo`，后台维护页据此比对 release；不填即关闭更新检查 |
 | `EO_BLOB_PROJECT_ID` / `EO_BLOB_TOKEN` | 否 | **只在 EdgeOne 之外**（本地 Node、脚本）需要；线上由平台自己鉴权 |
 
