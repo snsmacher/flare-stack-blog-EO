@@ -7,11 +7,18 @@ import {
 import { getDb } from "@/lib/db";
 import { serverEnv } from "@/lib/env/server.env";
 
+/**
+ * Site documents are expensive to build — the sitemap walks every Post and
+ * Moment in batches, the feeds load a feed library — and nothing breaks when
+ * one arrives a few minutes late. So the edge serves the stored copy and
+ * refreshes it behind the reader's back (`stale-while-revalidate`) instead of
+ * making the first request after expiry wait for the whole walk again.
+ */
 export const SITE_DOCUMENT_CACHE_CONTROL = {
-  feed: "public, max-age=3600, s-maxage=3600",
-  manifest: "public, max-age=3600, s-maxage=3600",
-  robots: "public, max-age=86400, s-maxage=86400",
-  sitemap: "public, max-age=3600, s-maxage=3600",
+  feed: "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400",
+  manifest: "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+  robots: "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+  sitemap: "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400",
 } as const;
 
 function buildManifest(

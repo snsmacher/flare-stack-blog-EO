@@ -79,14 +79,21 @@ function redactSnapshot(
           secret: "",
         },
       },
+      ai: {
+        baseUrl: config.ai?.baseUrl,
+        model: config.ai?.model,
+        apiKey: "",
+      },
     },
     revisions: {
       site: snapshot.siteRevision,
       notifications: snapshot.notificationRevision,
+      ai: snapshot.aiRevision,
     },
     secrets: {
       emailPasswordConfigured: !!config.email?.password,
       webhookSecretConfigured: !!config.notification?.webhook?.secret,
+      aiKeyConfigured: !!config.ai?.apiKey,
     },
     schemaVersion: 1,
   };
@@ -136,13 +143,23 @@ export async function updateSystemConfig(
     const revision =
       data.section === "site"
         ? current.siteRevision
-        : current.notificationRevision;
+        : data.section === "ai"
+          ? current.aiRevision
+          : current.notificationRevision;
     if (revision !== data.expectedRevision)
       throw new ORPCError("CONFIG_CONFLICT", { status: 409 });
     const nextConfig =
       data.section === "site"
         ? resolveSystemConfig({ ...current.config, site: data.site })
-        : resolveSystemConfig({
+        : data.section === "ai"
+          ? resolveSystemConfig({
+              ...current.config,
+              ai: {
+                ...data.ai,
+                apiKey: changeSecret(current.config.ai?.apiKey, data.secrets.apiKey),
+              },
+            })
+          : resolveSystemConfig({
             ...current.config,
             email: {
               ...data.email,
@@ -198,6 +215,7 @@ export async function updateSystemConfig(
       notificationRevision:
         current.notificationRevision +
         (data.section === "notifications" ? 1 : 0),
+      aiRevision: current.aiRevision + (data.section === "ai" ? 1 : 0),
     });
   }
   throw new ORPCError("CONFIG_CONFLICT", { status: 409 });

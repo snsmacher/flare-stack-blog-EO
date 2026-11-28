@@ -15,6 +15,8 @@ import {
   GetPostsInputSchema,
   PinPostInputSchema,
   AdminPostSchema,
+  AiSummaryInputSchema,
+  AiSummaryResultSchema,
   EditConflictDataSchema,
   PostWriteResultSchema,
   PublishPostInputSchema,
@@ -34,6 +36,8 @@ import {
   PostRevisionSchema,
   RestorePostRevisionInputSchema,
 } from "@/features/posts/schema/post-revisions.schema";
+import { AiProviderError, DEFAULT_AI_BASE_URL, generateSummary } from "@/features/ai/provider";
+import * as ConfigService from "@/features/config/service/config.service";
 import * as DirectVideoService from "@/features/posts/services/direct-video.service";
 import * as PostMarkdownService from "@/features/posts/services/post-markdown.service";
 import * as PostRevisionService from "@/features/posts/services/post-revisions.service";
@@ -384,6 +388,48 @@ const directVideo = adminProcedure
   .input(DirectVideoInputSchema)
   .output(DirectVideoLookupSchema)
   .handler(({ input }) => DirectVideoService.resolveDirectVideo(input.url));
+
+const aiSummary = adminProcedure
+  .input(AiSummaryInputSchema)
+  .output(AiSummaryResultSchema)
+  .errors({
+    AI_NOT_CONFIGURED: {
+      status: 400,
+      message:
+        "AI is not configured: set the model and API key in Settings → AI.",
+    },
+    AI_PROVIDER_FAILED: {
+      status: 502,
+      message: "The AI gateway failed or returned nothing usable.",
+    },
+  })
+  .route({
+    method: "POST",
+    path: "/admin/posts/ai-summary",
+    summary: "Generate a summary for the post",
+    description: `Takes the post title and a plain-text body excerpt from the editor, calls the OpenAI-compatible gateway configured in Settings → AI, and returns a summary of up to 500 characters for the Admin to review before saving it into the draft. Answers AI_NOT_CONFIGURED when the model or API key is missing there.`,
+    tags: ["Admin Posts"],
+  })
+  .handler(async ({ context, input, errors }) => {
+    const config = await ConfigService.getSystemConfig(context);
+    const ai = config?.ai;
+    if (!ai?.apiKey?.trim() || !ai?.model?.trim())
+      throw errors.AI_NOT_CONFIGURED();
+    try {
+      const summary = await generateSummary(
+        {
+          baseUrl: ai.baseUrl?.trim() || DEFAULT_AI_BASE_URL,
+          apiKey: ai.apiKey,
+          model: ai.model.trim(),
+        },
+        input,
+      );
+      return { summary };
+    } catch (error) {
+      if (error instanceof AiProviderError) throw errors.AI_PROVIDER_FAILED();
+      throw error;
+    }
+  });
 
 const create = adminProcedure
   .errors({
@@ -738,6 +784,7 @@ export default {
   generateSlug,
   videoMeta,
   directVideo,
+  aiSummary,
   create,
   update,
   remove,

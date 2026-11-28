@@ -36,7 +36,10 @@
   "posts_end": "You've reached the end",
   "posts_count": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn} post",
         "count=*": "{formattedCountEn} posts"
@@ -59,7 +62,10 @@
   "post_outdated_notice": "This post was last updated on {date}, {days} days ago. Some of it may be out of date.",
   "post_word_count": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "About {formattedCountEn} word",
         "count=*": "About {formattedCountEn} words"
@@ -70,7 +76,10 @@
   "post_uncategorized": "Uncategorized",
   "read_time": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn} minute",
         "count=*": "{formattedCountEn} minutes"
@@ -79,7 +88,10 @@
   ],
   "post_views_count": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn} view",
         "count=*": "{formattedCountEn} views"
@@ -88,7 +100,10 @@
   ],
   "format_date": [
     {
-      "declarations": ["input date", "local formattedDateEn = date: datetime year=numeric month=2-digit day=2-digit"],
+      "declarations": [
+        "input date",
+        "local formattedDateEn = date: datetime year=numeric month=2-digit day=2-digit"
+      ],
       "match": {
         "date=*": "{formattedDateEn}"
       }
@@ -96,7 +111,10 @@
   ],
   "format_datetime": [
     {
-      "declarations": ["input date", "local formattedDateTimeEn = date: datetime year=numeric month=2-digit day=2-digit hour=2-digit minute=2-digit"],
+      "declarations": [
+        "input date",
+        "local formattedDateTimeEn = date: datetime year=numeric month=2-digit day=2-digit hour=2-digit minute=2-digit"
+      ],
       "match": {
         "date=*": "{formattedDateTimeEn}"
       }
@@ -105,7 +123,10 @@
   "time_ago_just_now": "just now",
   "time_ago_minutes": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn}m ago",
         "count=*": "{formattedCountEn}m ago"
@@ -114,7 +135,10 @@
   ],
   "time_ago_hours": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn}h ago",
         "count=*": "{formattedCountEn}h ago"
@@ -123,7 +147,10 @@
   ],
   "time_ago_days": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn}d ago",
         "count=*": "{formattedCountEn}d ago"
@@ -135,7 +162,9 @@
   "search_no_results": "No results found",
   "search_no_results_with_query": [
     {
-      "declarations": ["input query"],
+      "declarations": [
+        "input query"
+      ],
       "match": {
         "query=*": "No posts found matching \"{query}\". Try searching with different keywords."
       }
@@ -155,7 +184,9 @@
   "friend_link_validation_required": "Site name is required",
   "friend_link_validation_too_long": [
     {
-      "declarations": ["input max"],
+      "declarations": [
+        "input max"
+      ],
       "match": {
         "max=*": "Maximum {max} characters"
       }
@@ -227,7 +258,9 @@
   "request_error_rate_limited_title": "Too Many Requests",
   "request_error_rate_limited_desc": [
     {
-      "declarations": ["input seconds"],
+      "declarations": [
+        "input seconds"
+      ],
       "match": {
         "seconds=*": "Please try again in {seconds} seconds."
       }
@@ -352,7 +385,10 @@
   "theme_sidebar_toc_beside": "Right of the article",
   "format_month_day_time": [
     {
-      "declarations": ["input date", "local formattedDateTimeEn = date: datetime month=2-digit day=2-digit hour=2-digit minute=2-digit hour12=true"],
+      "declarations": [
+        "input date",
+        "local formattedDateTimeEn = date: datetime month=2-digit day=2-digit hour=2-digit minute=2-digit hour12=true"
+      ],
       "match": {
         "date=*": "{formattedDateTimeEn}"
       }
@@ -445,7 +481,10 @@
   "admin_comments_handle_all_title": "Mark all as handled?",
   "admin_comments_handle_all_desc": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "This comment will leave the list awaiting reply. The comment itself stays, and no one is notified.",
         "count=*": "These {formattedCountEn} comments will leave the list awaiting reply. The comments themselves stay, and no one is notified."
@@ -454,7 +493,10 @@
   ],
   "admin_comments_handled_all": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "Marked {formattedCountEn} comment as handled",
         "count=*": "Marked {formattedCountEn} comments as handled"
@@ -584,7 +626,9 @@
   "editor_status_unsaved": "Unsaved",
   "editor_status_saved": [
     {
-      "declarations": ["input time"],
+      "declarations": [
+        "input time"
+      ],
       "match": {
         "time=*": "Saved {time}"
       }
@@ -715,7 +759,9 @@
   "editor_action_slug_set": "URL Slug Set",
   "editor_action_slug_set_desc": [
     {
-      "declarations": ["input slug"],
+      "declarations": [
+        "input slug"
+      ],
       "match": {
         "slug=*": "URL slug set to \"{slug}\""
       }
@@ -986,7 +1032,9 @@
   "media_validation_file_invalid_type": "Only image files are supported",
   "media_upload_fail": [
     {
-      "declarations": ["input name"],
+      "declarations": [
+        "input name"
+      ],
       "match": {
         "name=*": "Upload failed: {name}"
       }
@@ -1152,7 +1200,9 @@
   "settings_social_custom_icon_upload": "Upload Icon",
   "settings_site_validation_too_long": [
     {
-      "declarations": ["input max"],
+      "declarations": [
+        "input max"
+      ],
       "match": {
         "max=*": "Maximum {max} characters"
       }
@@ -1235,7 +1285,10 @@
   "agent_skill_pair_waiting": "Waiting for the agent to connect",
   "agent_skill_pair_valid_until": [
     {
-      "declarations": ["input time", "local formattedTimeEn = time: datetime hour=2-digit minute=2-digit"],
+      "declarations": [
+        "input time",
+        "local formattedTimeEn = time: datetime hour=2-digit minute=2-digit"
+      ],
       "match": {
         "time=*": "Valid until {formattedTimeEn}"
       }
@@ -1595,7 +1648,10 @@
   "dashboard_stat_posts": "Posts",
   "dashboard_stat_drafts": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn} draft",
         "count=*": "{formattedCountEn} drafts"
@@ -1606,7 +1662,10 @@
   "dashboard_stat_comments": "Comments",
   "dashboard_stat_comments_recent": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "+{formattedCountEn} in the last 7 days",
         "count=*": "+{formattedCountEn} in the last 7 days"
@@ -1616,7 +1675,10 @@
   "dashboard_stat_friend_links": "Friend links",
   "dashboard_stat_friend_links_pending": [
     {
-      "declarations": ["input count", "local formattedCountEn = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountEn = count: number"
+      ],
       "match": {
         "count=1": "{formattedCountEn} awaiting review",
         "count=*": "{formattedCountEn} awaiting review"
@@ -1634,5 +1696,24 @@
   "dashboard_greeting_evening": "Good evening, {name}",
   "dashboard_writing_title": "Writing",
   "dashboard_writing_less": "Less",
-  "dashboard_writing_more": "More"
+  "dashboard_writing_more": "More",
+  "settings_nav_ai": "AI",
+  "settings_ai_heading": "AI writing assist",
+  "settings_ai_lead": "Connect an OpenAI-compatible gateway and generate post summaries with one click in the editor. The key is stored server-side only.",
+  "settings_ai_base_url": "Gateway URL",
+  "settings_ai_base_url_hint": "OpenAI-compatible endpoint; empty uses the built-in EO AI gateway.",
+  "settings_ai_base_url_placeholder": "https://ai-gateway.edgeone.link/v1",
+  "settings_ai_model": "Model",
+  "settings_ai_model_hint": "The model name summary generation calls with.",
+  "settings_ai_api_key": "API key",
+  "settings_ai_key_hint": "Paste a new key and save; leave empty to keep the saved key.",
+  "settings_ai_key_saved": "Key configured",
+  "settings_ai_key_clearing": "The saved key will be removed when you save.",
+  "settings_ai_key_clear": "Clear the saved key",
+  "settings_ai_save": "Save AI settings",
+  "editor_meta_ai_summary": "AI summary",
+  "editor_ai_summary_empty": "The body is empty — write something before generating a summary",
+  "editor_ai_summary_done": "Summary generated — review it before saving",
+  "editor_ai_summary_failed": "AI summary generation failed",
+  "editor_ai_summary_untitled": "Untitled post"
 }

@@ -1,4 +1,5 @@
-import { eq, gt, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, sql } from "drizzle-orm";
+import { PostsTable } from "@/lib/db/schema/posts.table";
 import {
   SearchDocumentsTable,
   SearchIndexMetaTable,
@@ -114,24 +115,77 @@ export async function applySearchDocuments(
 
 const INSERT_BATCH = 10;
 
-export async function replaceSearchDocuments(
+/**
+ * Upserts one page of documents without moving the index version. The whole
+ * rebuild writes page by page and moves the version once, at the end
+ * (`pruneSearchDocuments`): bumping per page would make every instance reload
+ * the entire index once per page.
+ */
+export async function writeSearchDocumentPage(
   db: DB,
   documents: Array<SearchDocumentRow & { tokens: string }>,
 ) {
-  const statements: Array<unknown> = [db.delete(SearchDocumentsTable)];
+  if (documents.length === 0) return;
+  const statements: Array<unknown> = [];
   for (let i = 0; i < documents.length; i += INSERT_BATCH) {
     for (const document of documents.slice(i, i + INSERT_BATCH)) {
       statements.push(upsertDocumentStatement(db, document));
     }
   }
-  // The delete, every insert and the version bump share one transaction: a
-  // concurrent rebuild or a failure midway can no longer leave an empty or
-  // half-filled table under an unmoved version — that combination would make
-  // fresh instances cache an empty index and site-wide search return nothing.
-  statements.push(
-    bumpSearchIndexVersionStatement(db, newSearchIndexVersion()),
-  );
   await db.batch(statements);
+}
+
+/**
+ * Drops the documents of every Post that no longer has something to index and
+ * moves the version, in one transaction. This is the second half of a rebuild:
+ * the pages were refreshed already, so what is left is whatever the Post table
+ * no longer backs — a Post deleted outright, or one whose Public Content
+ * Snapshot went away. The predicate mirrors the one that selects Posts to index
+ * (`readPublishablePostPage`), so the two cannot drift into deleting rows the
+ * rebuild would have written.
+ */
+export async function pruneSearchDocuments(db: DB) {
+  const orphaned = sql`not exists (
+    select 1 from ${PostsTable}
+    where ${PostsTable.id} = ${SearchDocumentsTable.postId}
+      and ${PostsTable.publicSnapshotJson} is not null
+      and btrim(coalesce(${PostsTable.publicSnapshotJson}->>'title', '')) <> ''
+      and btrim(coalesce(${PostsTable.publicSnapshotJson}->>'slug', '')) <> ''
+  )`;
+  // The delete and the version bump commit together: an instance that reloads
+  // between them must not cache the index from before the prune.
+  await db.batch([
+    db.delete(SearchDocumentsTable).where(orphaned),
+    bumpSearchIndexVersionStatement(db, newSearchIndexVersion()),
+  ]);
+}
+
+/**
+ * One page of the Posts a rebuild indexes, in id order after `afterPostId`.
+ * Only the id and the snapshot come back: a rebuild reads the snapshot of one
+ * page at a time instead of every snapshot at once, which is what keeps it
+ * inside the function's memory (the full set of snapshots is the largest thing
+ * this feature ever touches).
+ */
+export async function readPublishablePostPage(
+  db: DB,
+  afterPostId: number,
+  limit: number,
+) {
+  return db
+    .select({
+      id: PostsTable.id,
+      publicSnapshotJson: PostsTable.publicSnapshotJson,
+    })
+    .from(PostsTable)
+    .where(
+      and(
+        isNotNull(PostsTable.publicSnapshotJson),
+        gt(PostsTable.id, afterPostId),
+      ),
+    )
+    .orderBy(PostsTable.id)
+    .limit(limit);
 }
 
 /**

@@ -64,6 +64,22 @@ if (POOL_FIXED_RE.test(src)) {
 } else {
   const m = src.match(POOL_RE);
   if (m) {
+    // `.default` only exists if the bundled namespace still exports one. If a
+    // future esbuild/rolldown inlines pg-pool without it, the replacement below
+    // would still "succeed" and produce `class X extends undefined`, which
+    // throws when the container loads handler.js — every request 500, and the
+    // build said it was fine. Check the export table before trusting it.
+    const namespace = `esm_exports${m[3]}`;
+    const exported = new RegExp(
+      `__export\\(${namespace}, \\{([\\s\\S]{0,500}?)\\}\\);`,
+    ).exec(src);
+    if (!exported || !/\bdefault\s*:/.test(exported[1])) {
+      console.error(
+        `[eo-env-patch] FATAL: ${namespace} has no 'default' export — pg-pool cannot be reached this way.`,
+      );
+      console.error("[eo-env-patch] Without the fix the container 500s every request. Aborting.");
+      process.exit(1);
+    }
     src = src.replace(POOL_RE, "var $1 = (init_esm$2(), __toCommonJS(esm_exports$3).default);");
     console.log("[eo-env-patch] (2) pg-pool class-extends fix: applied ->", m[0].slice(0, 60) + "...");
   } else {

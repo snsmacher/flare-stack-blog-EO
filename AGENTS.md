@@ -55,7 +55,7 @@ bun run db:generate  # 生成迁移 SQL 到 migrations/
 | `src/features/*` | 领域模块，一个功能一个目录：posts、comments、media、search、auth、config、version… |
 | `src/lib/db/` | `pg` + drizzle(PG)。`db.batch()` 的手写事务也在这里 |
 | `src/lib/env/` | `nodeEnv` 是进程内替身（模拟 Workers 绑定）；`serverEnv` 会合并 `process.env` |
-| `src/lib/cache/`、`src/lib/constants.ts` | 缓存策略与 TTL 常量 |
+| `src/features/cache/`、`src/lib/constants.ts` | 缓存策略与 TTL 常量 |
 | `scripts/` | 构建期与运维脚本：EO 产物补丁、发版说明提取、i18n 校验 |
 | `docs/adr/` | 架构决策记录 |
 | `.github/workflows/release.yml` | 推 `main` 自动打 tag + 发 Release |
@@ -68,7 +68,7 @@ bun run db:generate  # 生成迁移 SQL 到 migrations/
 | 加一个后台页面 | `src/routes/admin/` 新建路由，再挂到 `admin/route.tsx` 的导航 |
 | 加一个接口 | 优先走 oRPC procedure；需要固定路径（给外部调用、要 OpenAPI）时才在 `src/routes/api.*.ts` 加 |
 | 改文章编辑器行为 | `src/features/posts/components/post-editor/`，自动保存与发布在 `hooks/use-post-actions.tsx` |
-| 改缓存 TTL 或响应头 | `src/lib/cache/`、`src/lib/constants.ts`，改完看同目录 `*.test.ts` 的断言 |
+| 改缓存 TTL 或响应头 | `src/features/cache/`、`src/lib/constants.ts`，改完看同目录 `*.test.ts` 的断言 |
 | 改搜索排序 | `src/features/search/engine.ts`，文件头有权重与设计取舍 |
 | 加环境变量 | 三处一起改：`vite.config.ts` 的烘焙名单、`src/lib/env/server.env.ts` 的 schema、`.env.example` 与 README 的表；排查烘焙看构建日志的 `[bake-probe]` 一行 |
 | 改发版流程 | `.github/workflows/release.yml` + `scripts/release-notes.mjs` |
@@ -84,8 +84,8 @@ bun run db:generate  # 生成迁移 SQL 到 migrations/
 | `cloudflare.config.ts` | 名字骗人：它是 `cf workers types` 生成 `Env` 类型的输入，删掉整个 `src/` 都编不过 |
 | `scripts/patch-eo-handler.mjs` | 打的是 `.edgeone/cloud-functions/ssr-node/handler.js`；适配器模板变了它会明确报 FATAL，别静默跳过 |
 | `src/lib/queue/` | Queues 在 EdgeOne 上不存在；`env.QUEUE` 是进程内替身（`src/lib/env/queue.ts`），`send` 即本地分发，无持久化无重试，别当真队列用 |
-| `src/lib/cache/`、`src/lib/constants.ts` | EdgeOne 只认 `Cache-Control`，`CDN-Cache-Control` 写了也白写 |
-| `migrations/` | 只有 PG 基线，没有自动迁移执行器；线上不会在部署时跑迁移 |
+| `src/features/cache/`、`src/lib/constants.ts` | EdgeOne 只认 `Cache-Control`，`CDN-Cache-Control` 写了也白写 |
+| `migrations/` | `0000` 是 PG 基线，`0001`/`0002` 是增量。没有自动迁移执行器，线上不会在部署时跑迁移。改了 `src/lib/db/schema/` 就要 `bun run db:generate` 并把生成的 SQL 与 `meta/` 一起提交；**手写 SQL 时必须同步 `meta/_journal.json` 与快照**，否则下次生成会把同一份 DDL 再写一遍 |
 
 ## 提交与发版
 

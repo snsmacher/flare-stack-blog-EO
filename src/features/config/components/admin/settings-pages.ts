@@ -1,7 +1,8 @@
-/** The tabs of 「设置」: what the site is, how it notifies, its upkeep. */
+/** The tabs of 「设置」: what the site is, how it notifies, its AI assist, its upkeep. */
 export const SETTINGS_PAGE_TO = {
   site: "/admin/settings/site",
   notify: "/admin/settings/notifications",
+  ai: "/admin/settings/ai",
   maintenance: "/admin/settings/maintenance",
 } as const;
 
@@ -10,6 +11,7 @@ export type SettingsPageId = keyof typeof SETTINGS_PAGE_TO;
 export const SETTINGS_PAGE_IDS = [
   "site",
   "notify",
+  "ai",
   "maintenance",
 ] as const satisfies ReadonlyArray<SettingsPageId>;
 
@@ -32,6 +34,7 @@ export function settingsSectionFromPath(
   const path = pathname.replace(/\/+$/, "");
   if (path.endsWith("/settings/site")) return "site";
   if (path.endsWith("/settings/notifications")) return "notify";
+  if (path.endsWith("/settings/ai")) return "ai";
   if (path.endsWith("/settings/maintenance")) return "maintenance";
   return null;
 }

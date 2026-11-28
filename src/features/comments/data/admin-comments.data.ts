@@ -28,7 +28,7 @@ const ReplyToComment = alias(CommentsTable, "reply_to_comment");
 const ReplyToUser = alias(user, "reply_to_user");
 
 /** A Post's title as readers know it: its Public Content Snapshot's, else its draft's. */
-const postTitle = sql<string>`coalesce(json_extract(${PostsTable.publicSnapshotJson}, '$.title'), ${PostsTable.title})`;
+const postTitle = sql<string>`coalesce(${PostsTable.publicSnapshotJson}->>'title', ${PostsTable.title})`;
 
 const postIsPublic = and(
   isNotNull(PostsTable.publicSnapshotJson),

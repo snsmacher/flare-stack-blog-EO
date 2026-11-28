@@ -29,8 +29,21 @@ export function blobStore(name: string): Store | null {
       projectId && token
         ? getStore({ name, projectId, token })
         : getStore(name);
-  } catch {
+  } catch (error) {
+    // Falling back is right on a laptop and close to fatal on the platform: the
+    // stand-ins are a per-instance Map and the container's own disk, so a
+    // recycled instance loses uploaded images and every cached page lands on
+    // whichever instance answers next. Resolution used to swallow this without a
+    // word, which made "images 404 sometimes" impossible to trace. Once per
+    // store name is enough to say so.
     store = null;
+    console.warn(
+      JSON.stringify({
+        message: `Blob store "${name}" unavailable; using a local stand-in`,
+        error: error instanceof Error ? error.message : String(error),
+        hint: "set EO_BLOB_PROJECT_ID and EO_BLOB_TOKEN, or check the Makers binding",
+      }),
+    );
   }
 
   resolved.set(name, store);

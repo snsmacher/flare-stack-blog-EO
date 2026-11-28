@@ -17,13 +17,14 @@ export const SystemConfigTable = pgTable(
       .notNull(),
     siteRevision: integer("site_revision").notNull().default(0),
     notificationRevision: integer("notification_revision").notNull().default(0),
+    aiRevision: integer("ai_revision").notNull().default(0),
     updatedAt,
   },
   (table) => [
     check("system_config_singleton", sql`${table.id} = 1`),
     check(
       "system_config_revisions",
-      sql`${table.siteRevision} >= 0 AND ${table.notificationRevision} >= 0`,
+      sql`${table.siteRevision} >= 0 AND ${table.notificationRevision} >= 0 AND ${table.aiRevision} >= 0`,
     ),
   ],
 );

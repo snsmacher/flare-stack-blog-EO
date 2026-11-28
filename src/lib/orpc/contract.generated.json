@@ -139,6 +139,19 @@
           }
         }
       },
+      "aiSummary": {
+        "~orpc": {
+          "errorMap": {},
+          "meta": {},
+          "route": {
+            "method": "POST",
+            "path": "/admin/posts/ai-summary",
+            "summary": "Generate a summary for the post",
+            "description": "Takes the post title and a plain-text body excerpt from the editor, calls the OpenAI-compatible gateway configured in Settings → AI, and returns a summary of up to 500 characters for the Admin to review before saving it into the draft. Answers AI_NOT_CONFIGURED when the model or API key is missing there.",
+            "tags": ["Admin Posts"]
+          }
+        }
+      },
       "create": {
         "~orpc": {
           "errorMap": {},

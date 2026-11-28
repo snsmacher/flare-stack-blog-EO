@@ -6,6 +6,46 @@
 
 ## [未发布]
 
+## [1.4.0] - 2026-11-28
+
+1.3.0 之后的两条工作线并成一个发行版：一轮审计修复（收回不会报错但会静默出问题的地方），加上 AI 摘要、后台搜索的 pg_trgm 加速与 KV 自适应后端。
+
+### 新增
+
+- **AI 摘要**：编辑器信息区一键生成文章摘要（≤500 字符），结果填入摘要框供人工审改后再保存——不用再手动把全文丢给 AI。Provider 走 OpenAI 兼容协议，默认接 EO AI 网关（ai-gateway.edgeone.link/v1），模型与 API 密钥在后台「设置 → AI」填写；密钥仅服务端读取，admin 快照脱敏。生成不自动落库，人在回路
+- 后台新增「设置 → AI」页（网关地址 / 模型 / 密钥，独立修订 CAS）
+- `contentPlainText`：TipTap 文档纯文本提取（AI 摘要与分享文案共用）
+
+### 变更
+
+- **后台搜索 pg_trgm 加速**：新增 pg_trgm 扩展与 posts/moments/comments/media/user 文本的 GIN trigram 索引（迁移 0003）；后台搜索查询从 `strpos(lower(…))` 换成可吃索引的 `ILIKE '%…%'`（通配符已转义，语义不变）。公开搜索仍是进程内索引（ADR 0037）
+- **KV 后端自适应**：控制台把 KV 命名空间绑定到云函数项目后，运行时探测到 `EO_KV` 全局变量就把「最终一致即可」的缓存键交给原生 KV；强一致键（热度计数器、缓存代际门）永远留在 Blob。没绑定则整层回退，行为不变。注意：EO 官方文档仍写 KV 仅边缘函数可用，实际以运行时探测为准
+
+### 修复
+
+- **`db.batch()` 的字段映射**：批处理曾把语句文本直接交给驱动，结果按列名返回（`save_token`），而调用方读的是 drizzle 的字段名（`saveToken`）——发布、下架、带图的草稿保存、改标签、改动态图片都拿到 `undefined`，表现为「写进去了但接口说没写」：标签与动态返回 `EDIT_CONFLICT`，发布返回缺 `saveToken` 的结果。现在语句走一个绑定到同一连接的 drizzle session，事务与映射都保住。`src/lib/db/batch.ts` 拆出来单独可测，`batch.test.ts` 覆盖映射、事务边界、回滚与坏连接处置
+- **后台评论列表的 `json_extract`**：这是 SQLite 的函数，PostgreSQL 没有，评论管理一打开就报 `42883`。改用 `->>'title'`（同仓库其它四处本来就是这么写的）
+- **「重建搜索索引」会把函数撑爆**：重建走的是「一次把全站文章的快照读回内存、再一次性写库」，每篇快照都含整份正文 JSON，文章到四位数时云函数的 1 GB 必然不够（这是后台那个按钮一点就炸的路径）。现在按 `post_id` 游标分页，每页 100 篇算完立刻落库，移出索引的孤儿行与版本号最后一次性提交——重建期间各实例照旧用内存里已有的索引，不会看到半成品
+- **文章详情的正文被写进 HTML 两次**：loader 返回整个 Post（含 `contentJson`），组件又读 dehydrate 后的查询缓存，同一份正文在 `__TSR__` 里出现两遍，长文页面等于白传一份。`head` 真正需要的只有标题/摘要/日期/标签/封面，加上「要不要加载数学与代码样式」两个布尔，现在只传这些
+- **渲染正文时深拷贝整篇文档**：`withUniqueHeadingIds` 用 `structuredClone` 复制整棵 TipTap 树，只为给标题写 id——每次渲染文章页都做一次全量深拷贝。改成只复制标题所在的路径，其余节点原样复用
+- **迁移账目对不上**：`0001_moments.sql` 是手写的，既没进 `_journal.json` 也没有对应快照，于是 `bun run db:generate` 会认为「动态」这套表还不存在，把同一份 DDL 再生成一遍（新库照跑、老库直接报错）。补上 journal 条目与 `0001_snapshot.json`，`db:generate` 现在报告无差异
+- **`content-renderer.test.ts` 在慢机器上必然超时**：`beforeAll` 里那次首导入写死了 60s，压过了配置里的 240s；它要拉 Mermaid、KaTeX 与编辑器 node view，冷缓存下光转换就 36s，于是测试一进门就红。去掉显式值，改用全局 `hookTimeout`（与 `seo.test.ts` 同一处理）
+- **直链视频的网页解析**：`HTMLRewriter` 是 Cloudflare 的全局，Node 运行时不存在，任何 HTML 地址都抛 `ReferenceError` 并被 catch 成「不可达」，表现为「有的地址永远识别不了、有的又能」。改为读出 `<head>` 文本后用正则取 `<meta>` 与 `<title>`；`readUpTo` 换成 `readHeadText`，仍然只下到 `<body>`
+- **主题预览页可被公开缓存**：`_public` 布局对所有页面一律返回 `CACHE_CONTROL.html`，而带预览参数的渲染只有该管理员的会话才认——别人访问同一地址可能拿到草稿样式。带 `themePreview` 时现在返回 `private`
+- **`/stats.js` 会把上游错误缓存一小时**：上游 502/404 时照样写 `max-age=3600`，且没有 try/catch，超时直接 500。现在失败返回空脚本加 `no-store`，正常分支补上 `s-maxage`
+- **`/api/send` 上游超时变 500**：埋点是 fire-and-forget，现在失败返回 204；同时限定转发的 HTTP 方法（`new Request` 遇到 CONNECT/TRACE 会抛）
+- **限流桶可被无限撑大**：鉴权路径把 `pathname` 拼进桶名，任何 `/api/auth/<随机串>` 都会新开一个桶，一小时窗口内的唯一 key 数就是内存上界。现在只有已知路径各占一桶、其余共用一个，桶总数超过两万直接清空
+- **图片的边缘缓存比设计短 24 倍**：取图路由用的是 `CACHE_CONTROL.public`（1 小时），应为 `media`（1 天）
+
+### 变更
+
+- **环境变量烘焙补齐**：`TURNSTILE_SECRET_KEY`、`UPDATE_CHECK_REPO`、`LOCALE`、`ENVIRONMENT` 之前只在 `serverEnv` 里通过 `{...process.env}` 读，而 Vite 的 `define` 替换不了对象展开——它们在构建期根本没有被烘焙，只能指望运行时补丁。补进 `envGetters` 后，构建期字面量与请求期懒读两条路都通
+- **Turnstile 缺密钥不再无声**：密钥读不到时两条校验路径都是 fail-open，等于静默关闭人机验证。第一次遇到时现在打一条 warning
+- **连接池加固**：`PG_POOL_MAX` 的非法值不再被 pg-pool 静默当成 10（现在夹在 1–10），并补 `statement_timeout` 30s、`query_timeout` 35s、`maxLifetimeSeconds` 1800——D1 每条语句有平台级超时，PostgreSQL 没有，一条等锁的语句会一直占着连接，池子占满后整个实例都在等连接
+- **`patch-eo-handler.mjs` 的 pg-pool 补丁加断言**：替换前先确认 `esm_exports<N>` 真的导出 `default`，否则直接失败退出。原先「替换成功」也可能是 `class X extends undefined`，要等容器加载 `handler.js` 才全站 500
+- **新增迁移 `0002_posts_public_published_at`**：公开列表与 sitemap 都按 `public_snapshot_json->>'publishedAt'` 排序，排序键在 JSON 里、用不上任何索引，每次翻页都要把匹配到的整批行排序。补一条同方向的表达式索引（`WHERE public_snapshot_json IS NOT NULL`）。**部署时会跑这条迁移，先建索引再上代码**
+- `AGENTS.md` 的目录地图修正：缓存策略在 `src/features/cache/`，不在 `src/lib/cache/`；同时写清手写迁移必须同步 `meta/`
+
 ## [1.3.0] - 2026-11-15
 
 ### 新增

@@ -8,6 +8,20 @@
       "when": 1794033626710,
       "tag": "0000_pg_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794838518307,
+      "tag": "0001_moments",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794838584547,
+      "tag": "0002_posts_public_published_at",
+      "breakpoints": true
     }
   ]
 }

@@ -26,8 +26,12 @@ import { m } from "@/paraglide/messages";
 
 const emptySnapshot: AdminConfigSnapshot = {
   config: DEFAULT_CONFIG,
-  revisions: { site: 0, notifications: 0 },
-  secrets: { emailPasswordConfigured: false, webhookSecretConfigured: false },
+  revisions: { site: 0, notifications: 0, ai: 0 },
+  secrets: {
+    emailPasswordConfigured: false,
+    webhookSecretConfigured: false,
+    aiKeyConfigured: false,
+  },
   schemaVersion: 1,
 };
 const valuesOf = (snapshot: AdminConfigSnapshot): ConfigFormValues => ({

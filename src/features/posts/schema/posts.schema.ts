@@ -432,6 +432,16 @@ export const GenerateSlugInputSchema = z.strictObject({
   excludeId: z.number().optional(),
 });
 
+export const AiSummaryInputSchema = z.strictObject({
+  // 标题与纯文本都来自编辑器当前内容（正文由客户端截断到 8000 字符）。
+  title: z.string().max(300),
+  text: z.string().min(1).max(8000),
+});
+
+export const AiSummaryResultSchema = z.strictObject({
+  summary: z.string(),
+});
+
 const AdminTaxonomyFilterSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("category"),

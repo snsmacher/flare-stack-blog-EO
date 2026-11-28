@@ -1,11 +1,36 @@
 import { serverEnv } from "@/lib/env/server.env";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
+let warnedAboutMissingSecret = false;
+
+/**
+ * The Turnstile secret, or null when the deployment has none.
+ *
+ * Without it the human check is skipped — the right behaviour on a laptop, and
+ * silent loss of protection on a deployment that meant to have it. Both callers
+ * used to fail open without a word, so a secret that never reached the runtime
+ * (it is read through `serverEnv`, which Vite cannot bake) looked exactly like a
+ * site with no Turnstile at all. Say it once.
+ */
+export function turnstileSecret(env: Env): string | null {
+  const secret = serverEnv(env).TURNSTILE_SECRET_KEY;
+  if (!secret && !warnedAboutMissingSecret) {
+    warnedAboutMissingSecret = true;
+    console.warn(
+      JSON.stringify({
+        message: "TURNSTILE_SECRET_KEY is unset: human verification is off",
+        hint: "set it in the build environment; see docs/deployment.md",
+      }),
+    );
+  }
+  return secret ?? null;
+}
+
 export async function enforceTurnstile(
   env: Env,
   request: Request,
 ): Promise<Response | null> {
-  const secretKey = serverEnv(env).TURNSTILE_SECRET_KEY;
+  const secretKey = turnstileSecret(env);
   if (!secretKey) return null;
 
   const token = request.headers.get("X-Turnstile-Token");

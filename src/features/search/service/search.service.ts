@@ -1,4 +1,4 @@
-import { inArray, isNotNull } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import * as PublicAssignmentRepo from "@/features/posts/data/public-assignments.data";
 import { convertToPlainText } from "@/features/posts/utils/content";
 import * as SearchRepo from "@/features/search/data/search.data";
@@ -15,6 +15,7 @@ import type {
 import { queryTerms, tokenizeForSearch } from "@/features/search/tokenize";
 import { buildSnippet } from "@/features/search/utils/search.utils";
 import { PostsTable } from "@/lib/db/schema";
+import type { PublicPostSnapshot } from "@/lib/db/schema/posts.table";
 
 function toIndexedDocument(
   data: UpsertSearchDocInput,
@@ -99,27 +100,30 @@ export async function deleteIndex(
 // limit of 100 bound values.
 const REINDEX_CHUNK = 50;
 
+// Posts rebuilt per page. A Post's snapshot carries its whole TipTap document,
+// so this is what bounds the rebuild's peak memory: one page of snapshots plus
+// the documents built from it, never the whole site's.
+const REBUILD_PAGE = 100;
+
+type IndexablePost = {
+  id: number;
+  publicSnapshotJson: PublicPostSnapshot | null;
+};
+
 /**
- * The documents of the given Published Posts, or of every one when no ids are
- * given. Title, summary and content come from the Public Content Snapshot, the
- * Category and Tags from the public assignments (ADR 0033). A Post with
- * nothing to index is left out.
+ * The documents of the given Posts. Title, summary and content come from the
+ * Public Content Snapshot, the Category and Tags from the public assignments
+ * (ADR 0033). A Post with nothing to index is left out.
  */
-async function buildDocuments(db: DB, postIds?: Array<number>) {
-  const [posts, assignments] = await Promise.all([
-    db
-      .select({
-        id: PostsTable.id,
-        publicSnapshotJson: PostsTable.publicSnapshotJson,
-      })
-      .from(PostsTable)
-      .where(
-        postIds
-          ? inArray(PostsTable.id, postIds)
-          : isNotNull(PostsTable.publicSnapshotJson),
-      ),
-    PublicAssignmentRepo.findPublicAssignments(db, postIds),
-  ]);
+async function toDocuments(
+  db: DB,
+  posts: ReadonlyArray<IndexablePost>,
+): Promise<Array<Parameters<typeof SearchRepo.upsertSearchDocument>[1]>> {
+  if (posts.length === 0) return [];
+  const assignments = await PublicAssignmentRepo.findPublicAssignments(
+    db,
+    posts.map((post) => post.id),
+  );
 
   const documents = [];
   for (const post of posts) {
@@ -144,17 +148,52 @@ async function buildDocuments(db: DB, postIds?: Array<number>) {
   return documents;
 }
 
+/** The documents of the given Posts, for the incremental paths. */
+async function buildDocuments(db: DB, postIds: Array<number>) {
+  if (postIds.length === 0) return [];
+  const posts = await db
+    .select({
+      id: PostsTable.id,
+      publicSnapshotJson: PostsTable.publicSnapshotJson,
+    })
+    .from(PostsTable)
+    .where(inArray(PostsTable.id, postIds));
+  return toDocuments(db, posts);
+}
+
+/**
+ * Rebuilds the index from every Published Post, one page at a time. The pages
+ * are written as they are built and the version moves once at the end, so a
+ * rebuild never holds more than one page of snapshots at a time — reading the
+ * whole site at once is what used to take the function out of memory long
+ * before the index was written.
+ */
 export async function rebuildIndex(context: DbContext) {
   const { db } = context;
   const start = Date.now();
 
-  const documents = await buildDocuments(db);
-  await SearchRepo.replaceSearchDocuments(db, documents);
+  let indexed = 0;
+  let afterPostId = 0;
+  for (;;) {
+    const page = await SearchRepo.readPublishablePostPage(
+      db,
+      afterPostId,
+      REBUILD_PAGE,
+    );
+    if (page.length === 0) break;
+    afterPostId = page[page.length - 1]!.id;
+    const documents = await toDocuments(db, page);
+    await SearchRepo.writeSearchDocumentPage(db, documents);
+    indexed += documents.length;
+  }
+  // Removals and the version bump come last, and together: until this runs,
+  // every instance keeps serving the index it already has in memory.
+  await SearchRepo.pruneSearchDocuments(db);
 
   const duration = Date.now() - start;
-  console.log(`[search] Indexed ${documents.length} posts in ${duration}ms`);
+  console.log(`[search] Indexed ${indexed} posts in ${duration}ms`);
 
-  return { indexed: documents.length, duration };
+  return { indexed, duration };
 }
 
 /**

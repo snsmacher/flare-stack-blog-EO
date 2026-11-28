@@ -20,6 +20,11 @@ export async function handleAuthRequest(
   env: Env,
 ): Promise<Response> {
   const pathname = new URL(request.url).pathname;
+  // Only the paths above get their own budget. Every other POST under
+  // /api/auth/ shares one, because the limiter keys its buckets by this name:
+  // naming them after the path lets a client mint a bucket per invented
+  // address, which is how a scan turns into a memory leak.
+  const scope = SIGN_IN_CODE_PATHS.has(pathname) ? pathname : "other";
 
   if (request.method === "POST") {
     if (TURNSTILE_PROTECTED_PATHS.has(pathname)) {
@@ -31,21 +36,21 @@ export async function handleAuthRequest(
       const minuteLimit = await enforceIpRateLimit(request, {
         capacity: 5,
         interval: "1m",
-        key: `auth:${pathname}:1m`,
+        key: `auth:${scope}:1m`,
       });
       if (minuteLimit) return minuteLimit;
 
       const hourlyLimit = await enforceIpRateLimit(request, {
         capacity: 10,
         interval: "1h",
-        key: `auth:${pathname}:1h`,
+        key: `auth:${scope}:1h`,
       });
       if (hourlyLimit) return hourlyLimit;
     } else {
       const minuteLimit = await enforceIpRateLimit(request, {
         capacity: 5,
         interval: "1m",
-        key: `auth:${pathname}:1m`,
+        key: `auth:${scope}:1m`,
       });
       if (minuteLimit) return minuteLimit;
     }

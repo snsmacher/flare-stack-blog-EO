@@ -4,11 +4,13 @@ import type { JSONContent, Editor as TiptapEditor } from "@tiptap/react";
 import { useCallback, useRef, useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { orpcClient } from "@/lib/orpc";
 import { Editor } from "@/components/tiptap-editor";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import ConfirmationModal from "@/components/ui/confirmation-modal";
 import { extensions } from "@/features/posts/editor/config";
+import { contentPlainText } from "@/features/posts/utils/content";
 import { CodeBlockHighlightProvider } from "@/features/posts/editor/extensions/code-block/code-block-highlight-context";
 import { postContentOf } from "@/features/posts/editor/extensions/image-placeholder";
 import { postRevisionListQuery } from "@/features/posts/queries";
@@ -218,6 +220,34 @@ export function PostEditor({
     });
   }, [flush, initialData.id, navigate, queryClient]);
 
+  const [isGeneratingSummary, setGeneratingSummary] = useState(false);
+  const handleGenerateSummary = useCallback(async () => {
+    if (isGeneratingSummary) return;
+    // 正文纯文本截断到 8000 字符：摘要不需要全文，也省 token。
+    const text = contentPlainText(post.contentJson).slice(0, 8000);
+    if (!text) {
+      toast.error(m.editor_ai_summary_empty());
+      return;
+    }
+    setGeneratingSummary(true);
+    try {
+      const { summary } = await orpcClient.posts.admin.aiSummary({
+        title: post.title || m.editor_ai_summary_untitled(),
+        text,
+      });
+      setPost((current) => ({ ...current, summary }));
+      toast.success(m.editor_ai_summary_done());
+    } catch (error) {
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : m.editor_ai_summary_failed(),
+      );
+    } finally {
+      setGeneratingSummary(false);
+    }
+  }, [isGeneratingSummary, post, setPost]);
+
   const metadata = (
     <PostEditorMetadata
       post={post}
@@ -225,6 +255,8 @@ export function PostEditor({
       slugTaken={saveError === SLUG_TAKEN_ERROR}
       onPostChange={handlePostChange}
       onGenerateSlug={handleGenerateSlug}
+      isGeneratingSummary={isGeneratingSummary}
+      onGenerateSummary={handleGenerateSummary}
     />
   );
 

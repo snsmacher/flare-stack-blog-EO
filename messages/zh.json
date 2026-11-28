@@ -36,7 +36,10 @@
   "posts_end": "已经到底啦",
   "posts_count": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 篇文章"
       }
@@ -58,7 +61,10 @@
   "post_outdated_notice": "本文最后更新于 {date}，距今已有 {days} 天，文中部分信息可能已经过时。",
   "post_word_count": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "约 {formattedCountZh} 字"
       }
@@ -68,7 +74,10 @@
   "post_uncategorized": "未分类",
   "read_time": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 分钟"
       }
@@ -76,7 +85,10 @@
   ],
   "post_views_count": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 次浏览"
       }
@@ -84,7 +96,10 @@
   ],
   "format_date": [
     {
-      "declarations": ["input date", "local formattedDateZh = date: datetime year=numeric month=long day=numeric"],
+      "declarations": [
+        "input date",
+        "local formattedDateZh = date: datetime year=numeric month=long day=numeric"
+      ],
       "match": {
         "date=*": "{formattedDateZh}"
       }
@@ -92,7 +107,10 @@
   ],
   "format_datetime": [
     {
-      "declarations": ["input date", "local formattedDateZh = date: datetime year=numeric month=long day=numeric hour=2-digit minute=2-digit hour12=false"],
+      "declarations": [
+        "input date",
+        "local formattedDateZh = date: datetime year=numeric month=long day=numeric hour=2-digit minute=2-digit hour12=false"
+      ],
       "match": {
         "date=*": "{formattedDateZh}"
       }
@@ -101,7 +119,10 @@
   "time_ago_just_now": "刚刚",
   "time_ago_minutes": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 分钟前"
       }
@@ -109,7 +130,10 @@
   ],
   "time_ago_hours": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 小时前"
       }
@@ -117,7 +141,10 @@
   ],
   "time_ago_days": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 天前"
       }
@@ -128,7 +155,9 @@
   "search_no_results": "未找到相关文章",
   "search_no_results_with_query": [
     {
-      "declarations": ["input query"],
+      "declarations": [
+        "input query"
+      ],
       "match": {
         "query=*": "没有找到与 \"{query}\" 相关的文章，换个关键词试试吧。"
       }
@@ -148,7 +177,9 @@
   "friend_link_validation_required": "站点名称不能为空",
   "friend_link_validation_too_long": [
     {
-      "declarations": ["input max"],
+      "declarations": [
+        "input max"
+      ],
       "match": {
         "max=*": "最长{max}字"
       }
@@ -220,7 +251,9 @@
   "request_error_rate_limited_title": "请求过于频繁",
   "request_error_rate_limited_desc": [
     {
-      "declarations": ["input seconds"],
+      "declarations": [
+        "input seconds"
+      ],
       "match": {
         "seconds=*": "请在 {seconds} 秒后重试。"
       }
@@ -345,7 +378,10 @@
   "theme_sidebar_toc_beside": "正文右侧",
   "format_month_day_time": [
     {
-      "declarations": ["input date", "local formattedDateTimeZh = date: datetime month=2-digit day=2-digit hour=2-digit minute=2-digit hour12=false"],
+      "declarations": [
+        "input date",
+        "local formattedDateTimeZh = date: datetime month=2-digit day=2-digit hour=2-digit minute=2-digit hour12=false"
+      ],
       "match": {
         "date=*": "{formattedDateTimeZh}"
       }
@@ -438,7 +474,10 @@
   "admin_comments_handle_all_title": "全部标为已处理？",
   "admin_comments_handle_all_desc": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "这 {formattedCountZh} 条评论会离开待回复列表。评论本身不受影响，也不会通知评论者。"
       }
@@ -446,7 +485,10 @@
   ],
   "admin_comments_handled_all": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "已将 {formattedCountZh} 条评论标为已处理"
       }
@@ -575,7 +617,9 @@
   "editor_status_unsaved": "未保存",
   "editor_status_saved": [
     {
-      "declarations": ["input time"],
+      "declarations": [
+        "input time"
+      ],
       "match": {
         "time=*": "已保存 {time}"
       }
@@ -706,7 +750,9 @@
   "editor_action_slug_set": "URL slug 已设置",
   "editor_action_slug_set_desc": [
     {
-      "declarations": ["input slug"],
+      "declarations": [
+        "input slug"
+      ],
       "match": {
         "slug=*": "URL slug 已设置为 \"{slug}\""
       }
@@ -977,7 +1023,9 @@
   "media_validation_file_invalid_type": "仅支持上传图片文件",
   "media_upload_fail": [
     {
-      "declarations": ["input name"],
+      "declarations": [
+        "input name"
+      ],
       "match": {
         "name=*": "上传失败: {name}"
       }
@@ -1143,7 +1191,9 @@
   "settings_social_custom_icon_upload": "上传图标",
   "settings_site_validation_too_long": [
     {
-      "declarations": ["input max"],
+      "declarations": [
+        "input max"
+      ],
       "match": {
         "max=*": "最长{max}字"
       }
@@ -1226,7 +1276,10 @@
   "agent_skill_pair_waiting": "等待 agent 连接",
   "agent_skill_pair_valid_until": [
     {
-      "declarations": ["input time", "local formattedTimeZh = time: datetime hour=2-digit minute=2-digit hour12=false"],
+      "declarations": [
+        "input time",
+        "local formattedTimeZh = time: datetime hour=2-digit minute=2-digit hour12=false"
+      ],
       "match": {
         "time=*": "有效至 {formattedTimeZh}"
       }
@@ -1586,7 +1639,10 @@
   "dashboard_stat_posts": "文章",
   "dashboard_stat_drafts": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 篇草稿"
       }
@@ -1596,7 +1652,10 @@
   "dashboard_stat_comments": "评论",
   "dashboard_stat_comments_recent": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "近 7 天 +{formattedCountZh}"
       }
@@ -1605,7 +1664,10 @@
   "dashboard_stat_friend_links": "友链",
   "dashboard_stat_friend_links_pending": [
     {
-      "declarations": ["input count", "local formattedCountZh = count: number"],
+      "declarations": [
+        "input count",
+        "local formattedCountZh = count: number"
+      ],
       "match": {
         "count=*": "{formattedCountZh} 个待审核"
       }
@@ -1622,5 +1684,24 @@
   "dashboard_greeting_evening": "晚上好，{name}",
   "dashboard_writing_title": "写作记录",
   "dashboard_writing_less": "少",
-  "dashboard_writing_more": "多"
+  "dashboard_writing_more": "多",
+  "settings_nav_ai": "AI",
+  "settings_ai_heading": "AI 写作辅助",
+  "settings_ai_lead": "接入 OpenAI 兼容网关后，可在编辑器一键生成文章摘要。密钥仅保存在服务端，不会下发浏览器。",
+  "settings_ai_base_url": "网关地址",
+  "settings_ai_base_url_hint": "OpenAI 兼容接口地址；留空使用内置的 EO AI 网关。",
+  "settings_ai_base_url_placeholder": "https://ai-gateway.edgeone.link/v1",
+  "settings_ai_model": "模型",
+  "settings_ai_model_hint": "摘要生成调用的模型名。",
+  "settings_ai_api_key": "API 密钥",
+  "settings_ai_key_hint": "填入新密钥后保存；留空保持已保存的密钥。",
+  "settings_ai_key_saved": "已配置密钥",
+  "settings_ai_key_clearing": "保存后将清除已保存的密钥。",
+  "settings_ai_key_clear": "清除已保存的密钥",
+  "settings_ai_save": "保存 AI 设置",
+  "editor_meta_ai_summary": "AI 摘要",
+  "editor_ai_summary_empty": "正文还没有内容，先写一点再生成摘要",
+  "editor_ai_summary_done": "摘要已生成，检查后再保存",
+  "editor_ai_summary_failed": "AI 摘要生成失败",
+  "editor_ai_summary_untitled": "未命名文章"
 }

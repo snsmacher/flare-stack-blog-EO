@@ -10,7 +10,11 @@ export const ConfigEditingContext = createContext<
     dirtySections?: { site: boolean; notifications: boolean };
   }
 >({
-  secrets: { emailPasswordConfigured: false, webhookSecretConfigured: false },
-  revisions: { site: 0, notifications: 0 },
+  secrets: {
+    emailPasswordConfigured: false,
+    webhookSecretConfigured: false,
+    aiKeyConfigured: false,
+  },
+  revisions: { site: 0, notifications: 0, ai: 0 },
 });
 export const useConfigEditing = () => useContext(ConfigEditingContext);

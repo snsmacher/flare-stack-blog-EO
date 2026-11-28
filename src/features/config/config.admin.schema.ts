@@ -90,18 +90,46 @@ export const UpdateConfigSectionSchema = z.discriminatedUnion("section", [
         .strict(),
     })
     .strict(),
+  z
+    .object({
+      section: z.literal("ai"),
+      expectedRevision: ConfigRevisionSchema,
+      ai: z
+        .object({
+          baseUrl: z
+            .union([z.url(), z.literal("")])
+            .describe(
+              "OpenAI-compatible gateway base URL; empty uses the built-in EO AI gateway (https://ai-gateway.edgeone.link/v1).",
+            ),
+          model: z
+            .string()
+            .trim()
+            .describe("The model name summary generation calls with."),
+        })
+        .strict(),
+      secrets: z
+        .object({
+          apiKey: SecretChangeSchema.describe(
+            "keep retains the saved key; replace stores value; clear removes it.",
+          ),
+        })
+        .strict(),
+    })
+    .strict(),
 ]);
 export const AdminConfigSnapshotSchema = z.object({
   config: SystemConfigSchema.describe(
-    "Resolved settings. Existing email passwords and Webhook secrets are empty strings, and legacy email.apiKey is omitted. Use secrets flags for configuration status; empty response fields do not request credential removal.",
+    "Resolved settings. Existing email passwords, Webhook secrets and the AI API key are empty strings. Use secrets flags for configuration status; empty response fields do not request credential removal.",
   ),
   revisions: z.object({
     site: ConfigRevisionSchema,
     notifications: ConfigRevisionSchema,
+    ai: ConfigRevisionSchema,
   }),
   secrets: z.object({
     emailPasswordConfigured: z.boolean(),
     webhookSecretConfigured: z.boolean(),
+    aiKeyConfigured: z.boolean(),
   }),
   schemaVersion: z
     .literal(1)

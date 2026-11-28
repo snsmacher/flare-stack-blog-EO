@@ -2,15 +2,21 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
 /**
- * `column` contains `term`, ignoring the case of ASCII letters as LIKE does.
+ * `column` contains `term`, ignoring the case of ASCII letters as ILIKE does
+ * (and as the old `strpos(lower(…))` did; Chinese has no case to begin with).
  *
- * A LIKE pattern was capped at 50 bytes back on D1, so a search word of about
- * seventeen Chinese characters failed with a 500; `strpos` takes any length
- * and needs no escaping of `%` and `_`. (PostgreSQL spells `instr` as
- * `strpos`, same argument order.)
+ * `ILIKE '%…%'` instead of `strpos` so a pg_trgm GIN index can serve it
+ * (migrations/0002); `strpos` would stay a full scan forever. The term is a
+ * bound parameter, so its `%`, `_` and backslash are escaped here — they
+ * would otherwise act as wildcards. Length is unbounded, as `strpos` was.
  */
 export function containsText(column: SQLWrapper, term: string): SQL<boolean> {
-  return sql<boolean>`strpos(lower(${column}), lower(${term})) > 0`;
+  return sql<boolean>`${column} ILIKE ${`%${escapeLikePattern(term)}%`}`;
+}
+
+/** LIKE/ILIKE 的通配符转义：反斜杠本身是默认转义符，也要转。 */
+export function escapeLikePattern(term: string): string {
+  return term.replace(/[\\%_]/g, (character) => "\\" + character);
 }
 
 /**

@@ -67,6 +67,67 @@ function resolveStore() {
   return blobStore(KV_STORE);
 }
 
+// ── 原生 EdgeOne KV 绑定（控制台绑定，变量名 EO_KV）─────────────────────────
+//
+// 官方文档仍写着 KV 仅边缘函数可用，但控制台已允许把命名空间绑到云函数
+// 项目。运行时是否真的把 `EO_KV` 注入 Node 运行时以实测为准：探到了就把
+// 「最终一致即可」的键交给原生 KV；强一致键（STRONG_READ_PREFIXES）永远
+// 留在 Blob——EO KV 只有最终一致（≤60 秒同步），ver: 门与热度计数器吃
+// 不得旧读。没探到则整层回退 Blob，行为与从前一致。
+
+type NativeKv = {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+};
+
+declare global {
+  // 绑定注入的全局变量；本地开发或平台未注入时为 undefined。
+  // eslint-disable-next-line no-var
+  var EO_KV: NativeKv | undefined;
+}
+
+let probed = false;
+
+function nativeKv(): NativeKv | null {
+  const candidate = (globalThis as { EO_KV?: unknown }).EO_KV;
+  if (
+    candidate &&
+    typeof candidate === "object" &&
+    typeof (candidate as NativeKv).get === "function" &&
+    typeof (candidate as NativeKv).put === "function" &&
+    typeof (candidate as NativeKv).delete === "function"
+  ) {
+    return candidate as NativeKv;
+  }
+  return null;
+}
+
+function probeOnce() {
+  if (probed) return;
+  probed = true;
+  console.log(
+    JSON.stringify({
+      message: "kv backend probe",
+      native: nativeKv() !== null,
+      blob: resolveStore() !== null,
+    }),
+  );
+}
+
+/**
+ * 决定一个键落在哪个后端：强一致键留在 Blob；其余键在有原生绑定时交给
+ * 原生 KV（边缘分布式读取），否则也走 Blob。get 与 put/delete 必须用同
+ * 一路由，否则读写会分家。
+ */
+function routesToNative(key: string): boolean {
+  probeOnce();
+  return (
+    !STRONG_READ_PREFIXES.some((prefix) => key.startsWith(prefix)) &&
+    nativeKv() !== null
+  );
+}
+
 // ── envelope ────────────────────────────────────────────────────────────────
 
 function encode(value: string, ttlSeconds?: number): string {
@@ -113,11 +174,16 @@ function decode(raw: string | null): { value: string | null; expired: boolean } 
  */
 export const kv = {
   async get(key: string, type?: "text" | "json"): Promise<unknown> {
-    const store = resolveStore();
+    probeOnce();
     const now = Date.now();
+    const toNative = routesToNative(key);
+    const native = toNative ? nativeKv() : null;
+    const store = toNative ? null : resolveStore();
 
     let raw: string | null;
-    if (store) {
+    if (native) {
+      raw = await native.get(key);
+    } else if (store) {
       raw = await store.get(key, { consistency: consistencyFor(key) });
     } else {
       const entry = memory.get(key);
@@ -130,9 +196,10 @@ export const kv = {
     }
 
     const { value, expired } = decode(raw);
-    if (expired && store) {
+    if (expired) {
       // Best effort: the read path should not wait on cleanup.
-      void store.delete(key).catch(() => undefined);
+      const cleanup = native ? native.delete(key) : store?.delete(key);
+      void cleanup?.catch(() => undefined);
     }
     if (value === null) return null;
 
@@ -159,10 +226,16 @@ export const kv = {
     value: string,
     options?: { expirationTtl?: number },
   ): Promise<void> {
+    probeOnce();
     const ttl = options?.expirationTtl;
     const body = encode(value, ttl);
-    const store = resolveStore();
 
+    if (routesToNative(key)) {
+      await nativeKv()!.put(key, body);
+      return;
+    }
+
+    const store = resolveStore();
     if (store) {
       await store.set(key, body);
       return;
@@ -177,6 +250,11 @@ export const kv = {
   },
 
   async delete(key: string): Promise<void> {
+    probeOnce();
+    if (routesToNative(key)) {
+      await nativeKv()!.delete(key);
+      return;
+    }
     const store = resolveStore();
     if (store) {
       await store.delete(key);

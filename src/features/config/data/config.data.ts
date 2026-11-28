@@ -14,6 +14,7 @@ export async function getConfigSnapshot(db: DB) {
     config: decodeStoredConfig(row?.configJson),
     siteRevision: row?.siteRevision ?? 0,
     notificationRevision: row?.notificationRevision ?? 0,
+    aiRevision: row?.aiRevision ?? 0,
   };
 }
 export async function getSystemConfig(db: DB): Promise<SystemConfig | null> {
@@ -30,13 +31,20 @@ export async function upsertSystemConfig(
   const configJson = encodeStoredConfig(data);
   await db
     .insert(SystemConfigTable)
-    .values({ id: 1, configJson, siteRevision: 1, notificationRevision: 1 })
+    .values({
+      id: 1,
+      configJson,
+      siteRevision: 1,
+      notificationRevision: 1,
+      aiRevision: 1,
+    })
     .onConflictDoUpdate({
       target: SystemConfigTable.id,
       set: {
         configJson,
         siteRevision: sql`${SystemConfigTable.siteRevision} + 1`,
         notificationRevision: sql`${SystemConfigTable.notificationRevision} + 1`,
+        aiRevision: sql`${SystemConfigTable.aiRevision} + 1`,
       },
     });
 }
@@ -46,7 +54,7 @@ export async function compareAndSetConfig(
   db: DB,
   current: Awaited<ReturnType<typeof getConfigSnapshot>>,
   next: SystemConfig,
-  section: "site" | "notifications",
+  section: "site" | "notifications" | "ai",
 ) {
   await db
     .insert(SystemConfigTable)
@@ -59,6 +67,7 @@ export async function compareAndSetConfig(
       siteRevision: current.siteRevision + (section === "site" ? 1 : 0),
       notificationRevision:
         current.notificationRevision + (section === "notifications" ? 1 : 0),
+      aiRevision: current.aiRevision + (section === "ai" ? 1 : 0),
     })
     .where(
       and(
@@ -68,6 +77,7 @@ export async function compareAndSetConfig(
           SystemConfigTable.notificationRevision,
           current.notificationRevision,
         ),
+        eq(SystemConfigTable.aiRevision, current.aiRevision),
       ),
     )
     .returning({ id: SystemConfigTable.id });

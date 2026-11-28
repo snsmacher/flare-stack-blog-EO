@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Sparkles } from "lucide-react";
 import type { ComponentProps } from "react";
 import TextareaAutosize from "react-textarea-autosize";
 import DatePicker from "@/components/ui/date-picker";
@@ -23,6 +23,8 @@ interface PostEditorMetadataProps {
   slugTaken: boolean;
   onPostChange: (updates: Partial<PostEditorData>) => void;
   onGenerateSlug: () => void;
+  isGeneratingSummary: boolean;
+  onGenerateSummary: () => void;
 }
 
 export function PostEditorMetadata({
@@ -31,6 +33,8 @@ export function PostEditorMetadata({
   slugTaken,
   onPostChange,
   onGenerateSlug,
+  isGeneratingSummary,
+  onGenerateSummary,
 }: PostEditorMetadataProps) {
   const slugError = !isValidPostSlug(post.slug ?? "")
     ? isReservedPostSlug((post.slug ?? "").trim())
@@ -91,7 +95,29 @@ export function PostEditorMetadata({
           />
         </FormField>
 
-        <FormField label={m.editor_meta_summary()}>
+        <FormField
+          label={
+            <span className="flex w-full items-center justify-between gap-2">
+              {m.editor_meta_summary()}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isGeneratingSummary) onGenerateSummary();
+                }}
+                aria-disabled={isGeneratingSummary}
+                className="inline-flex shrink-0 items-center gap-1 text-xs text-(--theme-accent) transition-opacity hover:opacity-80 aria-disabled:opacity-50"
+                aria-label={m.editor_meta_ai_summary()}
+              >
+                {isGeneratingSummary ? (
+                  <Spinner size={12} />
+                ) : (
+                  <Sparkles size={12} />
+                )}
+                {m.editor_meta_ai_summary()}
+              </button>
+            </span>
+          }
+        >
           <TextareaAutosize
             value={post.summary || ""}
             onChange={(e) => onPostChange({ summary: e.target.value })}

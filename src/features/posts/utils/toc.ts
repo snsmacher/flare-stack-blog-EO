@@ -64,19 +64,46 @@ export function generateTableOfContents(
   return headings;
 }
 
+/**
+ * The document with a unique id on every heading, as a new tree.
+ *
+ * Only the nodes on the way to a heading are copied, and a heading is copied
+ * when its attrs change: on a long Post most of the document — every paragraph
+ * and its text nodes — is returned as the very same object. Cloning the whole
+ * document instead cost a deep copy of every node on every render of the Post
+ * page, and the Post body is the largest thing that page renders.
+ */
 export function withUniqueHeadingIds(doc: JSONContent): JSONContent {
-  const cloned = structuredClone(doc);
-  const used = new Set<string>();
+  return withHeadingIds(doc, new Set<string>());
+}
 
-  walkHeadings(cloned, (node) => {
+function withHeadingIds(node: JSONContent, used: Set<string>): JSONContent {
+  let next: JSONContent = node;
+
+  if (node.type === "heading") {
     const text = getNodeText(node);
-    const level = clampHeadingLevel(node.attrs?.level);
-    node.attrs = {
-      ...node.attrs,
-      level,
-      id: text ? uniqueHeadingId(text, used) : undefined,
+    next = {
+      ...node,
+      attrs: {
+        ...node.attrs,
+        level: clampHeadingLevel(node.attrs?.level),
+        id: text ? uniqueHeadingId(text, used) : undefined,
+      },
     };
-  });
+  }
 
-  return cloned;
+  if (node.content?.length) {
+    let content: Array<JSONContent> | null = null;
+    for (let index = 0; index < node.content.length; index += 1) {
+      const child = node.content[index]!;
+      const mapped = withHeadingIds(child, used);
+      if (mapped !== child) {
+        content ??= node.content.slice();
+        content[index] = mapped;
+      }
+    }
+    if (content) next = { ...next, content };
+  }
+
+  return next;
 }

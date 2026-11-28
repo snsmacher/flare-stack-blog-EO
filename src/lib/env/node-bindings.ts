@@ -33,6 +33,16 @@ const envGetters: Record<string, () => string | undefined> = {
   UMAMI_API_KEY: () => process.env.UMAMI_API_KEY,
   UMAMI_USERNAME: () => process.env.UMAMI_USERNAME,
   UMAMI_PASSWORD: () => process.env.UMAMI_PASSWORD,
+  // These three are read through `serverEnv`, which spreads `process.env` — a
+  // shape Vite's `define` cannot replace, so listing them only in the bake
+  // list left them unbaked and dependent on the runtime patch. A getter here
+  // gives the literal at build time *and* a lazy read at request time.
+  TURNSTILE_SECRET_KEY: () => process.env.TURNSTILE_SECRET_KEY,
+  UPDATE_CHECK_REPO: () => process.env.UPDATE_CHECK_REPO,
+  // Mail and notification language, and the dev/prod switch. Read once at
+  // module load from a `process.env` that the container has not filled yet.
+  LOCALE: () => process.env.LOCALE,
+  ENVIRONMENT: () => process.env.ENVIRONMENT,
 };
 
 /**

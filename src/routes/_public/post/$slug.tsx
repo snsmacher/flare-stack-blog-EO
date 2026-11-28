@@ -24,13 +24,27 @@ export const Route = createFileRoute("/_public/post/$slug")({
       context.queryClient.ensureQueryData(postBySlugQuery(params.slug)),
       context.queryClient.ensureQueryData(siteDomainQuery),
       context.queryClient.ensureQueryData(siteConfigQuery),
+      // Prefetched for the page below, not read here: the adjacent Posts render
+      // as links under the body.
       context.queryClient.ensureQueryData(adjacentPostsQuery(params.slug)),
     ]);
 
     if (!post) throw notFound();
 
+    // Everything `head` needs and nothing else. The body travels to the client
+    // once, inside the dehydrated query cache the component reads; handing the
+    // whole Post back here as well would put a second copy of the largest
+    // field of the page into the same document.
+    const { contentJson, ...headPost } = post;
+
     return {
-      post,
+      post: headPost,
+      // Asked here, where the body still is: the stylesheet a Post needs is
+      // decided by node types inside it, and `head` runs without it now.
+      bodyStyles: {
+        math: jsonContentHasType(contentJson, ["inlineMath", "blockMath"]),
+        code: jsonContentHasType(contentJson, "codeBlock"),
+      },
       authorName: siteConfig.author,
       canonicalHref: buildCanonicalUrl(
         domain,
@@ -47,10 +61,10 @@ export const Route = createFileRoute("/_public/post/$slug")({
         : undefined;
 
     const contentStylesheets: Array<{ rel: "stylesheet"; href: string }> = [];
-    if (jsonContentHasType(post?.contentJson, ["inlineMath", "blockMath"])) {
+    if (loaderData?.bodyStyles?.math) {
       contentStylesheets.push({ rel: "stylesheet", href: katexCss });
     }
-    if (jsonContentHasType(post?.contentJson, "codeBlock")) {
+    if (loaderData?.bodyStyles?.code) {
       contentStylesheets.push({ rel: "stylesheet", href: jetbrainsMonoCss });
     }
 

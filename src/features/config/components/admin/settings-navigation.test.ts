@@ -158,7 +158,7 @@ it.each(["site", "notifications"])(
   },
 );
 
-it("keeps only site, notifications and maintenance as settings tabs", async () => {
+it("keeps site, notifications, AI and maintenance as settings tabs", async () => {
   const root = createRootRoute({
     component: () =>
       createElement(AdminChromeProvider, null, createElement(Outlet)),
@@ -190,6 +190,7 @@ it("keeps only site, notifications and maintenance as settings tabs", async () =
   ).toEqual([
     "/admin/settings/site",
     "/admin/settings/notifications",
+    "/admin/settings/ai",
     "/admin/settings/maintenance",
   ]);
   expect(

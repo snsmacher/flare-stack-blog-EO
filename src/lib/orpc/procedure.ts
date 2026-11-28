@@ -4,11 +4,11 @@ import { z } from "zod";
 import { sendsApiKey } from "@/lib/auth/api-key-guard";
 import type { RateLimitOptions } from "@/lib/do/rate-limiter-binding";
 import { getRateLimiter } from "@/lib/do/rate-limiter-binding";
-import { serverEnv } from "@/lib/env/server.env";
 import {
   clientIpFromHeaders,
   rateLimitKeyFromIp,
 } from "@/lib/http/rate-limit-key";
+import { turnstileSecret } from "@/lib/http/turnstile";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import type { ApiContext, AuthedApiContext } from "./context";
 
@@ -178,7 +178,7 @@ function turnstile(options: { unlessAdmin?: boolean } = {}) {
     .$context<ApiContext>()
     .errors(turnstileErrors)
     .middleware(async ({ context, errors, next }) => {
-      const secretKey = serverEnv(context.env).TURNSTILE_SECRET_KEY;
+      const secretKey = turnstileSecret(context.env);
       if (!secretKey) return next();
 
       if (options.unlessAdmin) {

@@ -365,8 +365,12 @@ export async function handleImageRequest(key: string) {
   // The stored body is a stream on EdgeOne and a byte array locally; both are
   // valid bodies at runtime, but workers-types and Node's Response disagree
   // about what ReadableStream means, hence the cast.
+  // A Media key keeps its address when its file is replaced, so browsers
+  // revalidate while the edge holds a copy for a day — `media`, not `public`,
+  // whose hour-long window was meaning every image re-read the store six times
+  // more often than the policy intends.
   return withImageHeaders(
     new Response(object.body as unknown as BodyInit, { headers }),
-    CACHE_CONTROL.public,
+    CACHE_CONTROL.media,
   );
 }

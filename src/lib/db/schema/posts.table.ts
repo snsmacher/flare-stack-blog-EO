@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
 import { POST_STATUSES } from "@/lib/enum-values";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { createdAt, id, updatedAt } from "./helper";
 import {
   pgTable,
@@ -113,6 +113,12 @@ export const PostsTable = pgTable(
     uniqueIndex("posts_public_slug_key_unique").on(table.publicSlugKey),
     index("published_at_idx").on(table.publishedAt, table.status),
     index("created_at_idx").on(table.createdAt),
+    // Every public list orders by the snapshot's publication date, which is
+    // inside the JSON: without this the database sorts the whole matched set on
+    // every page view, and the sitemap's cursor walk re-sorts it per batch.
+    index("posts_public_published_at_idx")
+      .on(sql`(${table.publicSnapshotJson}->>'publishedAt') DESC`, table.id.desc())
+      .where(sql`${table.publicSnapshotJson} is not null`),
     index("posts_cover_media_id_idx").on(table.coverMediaId),
     index("posts_category_id_idx").on(table.categoryId),
     index("posts_public_category_id_idx").on(table.publicCategoryId),

@@ -71,6 +71,22 @@ export function jsonContentHasType(
   return walk(doc);
 }
 
+/**
+ * TipTap 文档的纯文本：text 节点按顺序拼接，段落与标题之后补一个空格，
+ * 连续空白折叠为单个空格——供 AI 摘要与分享文案使用。
+ */
+export function contentPlainText(doc: JSONContent | null): string {
+  if (!doc) return "";
+  const parts: Array<string> = [];
+  const walk = (node: JSONContent) => {
+    if (typeof node.text === "string") parts.push(node.text);
+    for (const child of node.content ?? []) walk(child);
+    if (node.type === "paragraph" || node.type === "heading") parts.push(" ");
+  };
+  walk(doc);
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
+
 export function extractAllImageKeys(doc: JSONContent | null): Array<string> {
   const keys: Array<string> = [];
 

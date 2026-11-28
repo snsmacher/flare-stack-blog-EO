@@ -49,8 +49,12 @@ vi.mock("@/features/theme/theme-ids", async (importOriginal) => {
 beforeEach(() => {
   state.snapshot = {
     config: structuredClone(DEFAULT_CONFIG),
-    revisions: { site: 2, notifications: 3 },
-    secrets: { emailPasswordConfigured: true, webhookSecretConfigured: true },
+    revisions: { site: 2, notifications: 3, ai: 4 },
+    secrets: {
+      emailPasswordConfigured: true,
+      webhookSecretConfigured: true,
+      aiKeyConfigured: true,
+    },
     schemaVersion: 1,
   };
   state.save.mockReset();
@@ -72,7 +76,7 @@ it("keeps local edits and their original revision when a background snapshot cha
       ...state.snapshot!.config,
       site: { ...state.snapshot!.config.site, title: "Remote" },
     },
-    revisions: { site: 3, notifications: 3 },
+    revisions: { site: 3, notifications: 3, ai: 4 },
   };
   rerender();
   expect(result.current.methods.getValues("site.title")).toBe("Local");
@@ -475,7 +479,7 @@ it("discarding after a conflict is the Admin's choice and drops what is typed", 
       ...state.snapshot!.config,
       site: { ...state.snapshot!.config.site, primaryHue: 90 },
     },
-    revisions: { site: 3, notifications: 3 },
+    revisions: { site: 3, notifications: 3, ai: 4 },
   };
   state.reload.mockResolvedValue({ data: reloaded, isError: false });
   // The refetch also reaches the query the form reads.

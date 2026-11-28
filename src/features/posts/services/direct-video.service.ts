@@ -112,9 +112,9 @@ const NAMED_CHARACTERS: Record<string, string> = {
 };
 
 /**
- * `value` with its character references read. HTMLRewriter hands attribute
- * values and text as written in the page, so `&amp;` in an address or a
- * title is still `&amp;`.
+ * `value` with its character references read. Attribute values and text come
+ * as written in the page, so `&amp;` in an address or a title is still
+ * `&amp;` until this runs.
  */
 function decodeHtml(value: string) {
   return value.replace(
@@ -132,36 +132,48 @@ function decodeHtml(value: string) {
 }
 
 /**
- * `body` up to `limit` bytes, ending early once `done()` says the reader has
- * what it needs; the rest of `body` is cancelled, never downloaded.
+ * The charset a page declares on its `content-type`, or UTF-8. A label the
+ * runtime does not know is a broken header, not a reason to fail the lookup.
  */
-function readUpTo(
-  body: ReadableStream<Uint8Array>,
-  limit: number,
-  done: () => boolean,
-) {
-  const reader = body.getReader();
+function charsetOf(contentType: string | null): string {
+  const label = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType ?? "")?.[1];
+  if (!label) return "utf-8";
+  try {
+    new TextDecoder(label);
+    return label;
+  } catch {
+    return "utf-8";
+  }
+}
+
+/**
+ * `body` decoded up to its `<body>`, or `MAX_PAGE_BYTES`, whichever comes
+ * first; the rest of `body` is cancelled, never downloaded. The head is all
+ * this reads, so stopping at the first `<body>` keeps a large page from
+ * costing a large download.
+ */
+async function readHeadText(response: Response): Promise<string> {
+  if (!response.body) return "";
+  const decoder = new TextDecoder(
+    charsetOf(response.headers.get("content-type")),
+  );
+  const reader = response.body.getReader();
   let read = 0;
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (done() || read >= limit) {
-        await reader.cancel();
-        controller.close();
-        return;
-      }
+  let text = "";
+  try {
+    while (read < MAX_PAGE_BYTES) {
       const chunk = await reader.read();
-      if (chunk.done) {
-        controller.close();
-        return;
-      }
-      const bytes = chunk.value.subarray(0, limit - read);
+      if (chunk.done) break;
+      const bytes = chunk.value.subarray(0, MAX_PAGE_BYTES - read);
       read += bytes.byteLength;
-      controller.enqueue(bytes);
-    },
-    cancel(reason) {
-      return reader.cancel(reason);
-    },
-  });
+      text += decoder.decode(bytes, { stream: true });
+      const bodyAt = text.search(/<body\b/i);
+      if (bodyAt >= 0) return text.slice(0, bodyAt);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return text;
 }
 
 interface PageHead {
@@ -171,48 +183,45 @@ interface PageHead {
   title: string;
 }
 
-/** The meta tags and title of an HTML page, read up to its `<body>`. */
+/** The `name=value` pairs of one tag, by lower-cased name; the first wins. */
+function readAttributes(tag: string): Map<string, string> {
+  const attributes = new Map<string, string>();
+  const pattern = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>=]+))/g;
+  for (const match of tag.matchAll(pattern)) {
+    const name = match[1]?.toLowerCase();
+    if (!name || attributes.has(name)) continue;
+    attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "");
+  }
+  return attributes;
+}
+
+/**
+ * The meta tags and title of an HTML page, read from its head.
+ *
+ * This used to run Cloudflare's `HTMLRewriter`, which Node does not have: every
+ * page lookup threw a `ReferenceError` that the caller's catch turned into
+ * "unreachable", so a page address never resolved and nothing said why. Reading
+ * `<meta>` and `<title>` out of the head by pattern is enough for the four keys
+ * this needs, and keeps a parser out of the runtime for a once-per-embed read.
+ */
 async function readHead(response: Response): Promise<PageHead> {
   const head: PageHead = { meta: new Map(), title: "" };
-  if (!response.body) return head;
-  let titles = 0;
-  let inBody = false;
-  const rewriter = new HTMLRewriter()
-    .on("meta", {
-      element(element) {
-        // The rest of a chunk is still parsed after <body> begins.
-        if (inBody) return;
-        const key = (
-          element.getAttribute("property") ?? element.getAttribute("name")
-        )
-          ?.trim()
-          .toLowerCase();
-        const content = element.getAttribute("content");
-        if (key && content !== null && !head.meta.has(key)) {
-          head.meta.set(key, decodeHtml(content));
-        }
-      },
-    })
-    .on("title", {
-      element() {
-        titles++;
-      },
-      text(chunk) {
-        if (titles === 1 && !inBody) head.title += chunk.text;
-      },
-    })
-    .on("body", {
-      element() {
-        inBody = true;
-      },
-    });
-  const page = new Response(
-    readUpTo(response.body, MAX_PAGE_BYTES, () => inBody),
-    // HTMLRewriter reads the page's charset from here.
-    { headers: { "content-type": response.headers.get("content-type") ?? "" } },
-  );
-  await rewriter.transform(page).body?.pipeTo(new WritableStream());
-  head.title = decodeHtml(head.title);
+  const html = await readHeadText(response);
+  if (!html) return head;
+
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attributes = readAttributes(match[0]);
+    const key = (
+      attributes.get("property") ?? attributes.get("name")
+    )?.trim().toLowerCase();
+    const content = attributes.get("content");
+    if (key && content !== undefined && !head.meta.has(key)) {
+      head.meta.set(key, decodeHtml(content));
+    }
+  }
+
+  const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (title?.[1]) head.title = decodeHtml(title[1].trim());
   return head;
 }
 

@@ -58,8 +58,14 @@ export const Route = createFileRoute("/_public")({
       context.queryClient.prefetchQuery(tagsQueryOptions),
     ]);
   },
-  headers: () => {
-    return CACHE_CONTROL.html;
+  headers: ({ match }) => {
+    // A Theme preview renders an administrator's unsaved draft at the address
+    // readers use. It must never enter a shared cache: the preview parameters
+    // are only honoured for the browsing session that owns them, so a stored
+    // copy would show one visitor's draft to everyone else.
+    return match.context.themePreview
+      ? CACHE_CONTROL.private
+      : CACHE_CONTROL.html;
   },
   head: ({ match }) => {
     const env = clientEnv();

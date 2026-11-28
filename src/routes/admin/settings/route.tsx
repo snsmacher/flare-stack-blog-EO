@@ -10,6 +10,7 @@ import { m } from "@/paraglide/messages";
 const TITLES: Record<SettingsPageId, () => string> = {
   site: () => m.settings_nav_site(),
   notify: () => m.settings_nav_notify(),
+  ai: () => m.settings_nav_ai(),
   maintenance: () => m.settings_nav_maintenance(),
 };
 

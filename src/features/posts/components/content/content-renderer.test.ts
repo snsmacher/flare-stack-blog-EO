@@ -47,7 +47,11 @@ async function settleLazyImports() {
 }
 
 // The first import transforms the renderer's modules; keep it out of the tests.
-beforeAll(() => import("./content-renderer"), 60_000);
+// No explicit timeout: the config's hookTimeout applies. This graph reaches
+// Mermaid, KaTeX and the editor's node views, and on a slow machine the first
+// transform alone ran past a minute — the same reason `seo.test.ts` gets the
+// raised default.
+beforeAll(() => import("./content-renderer"));
 
 beforeEach(() => {
   vi.resetModules();

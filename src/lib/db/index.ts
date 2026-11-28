@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool, type PoolClient } from "pg";
+import { Pool } from "pg";
+import { runBatch } from "./batch";
 import { resolveDatabaseUrl } from "./connection-target";
 import * as schema from "./schema";
 
@@ -21,6 +22,18 @@ function normalizeConnectionString(raw: string): string {
     .replace(/\?&/, "?");
 }
 
+/**
+ * `PG_POOL_MAX`, clamped. `Number("five")` is `NaN`, and pg-pool reads a falsy
+ * `max` as "use the default 10" — twice the documented ceiling, silently, on a
+ * function whose whole budget is 1 GB. Reading it through this keeps a typo
+ * from doubling the pool.
+ */
+function poolSize(raw: string | undefined): number {
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return 5;
+  return Math.min(Math.floor(parsed), 10);
+}
+
 function createDb() {
   // DATABASE_URL 是唯一来源（见 ./connection-target.ts）：缺失就直接失败，
   // 而不是带着空配置继续启动、把第一个请求拖成莫名的连接错误。
@@ -33,9 +46,20 @@ function createDb() {
 
   const pool = new Pool({
     connectionString: normalizeConnectionString(raw),
-    max: Number(process.env.PG_POOL_MAX ?? 5),
+    max: poolSize(process.env.PG_POOL_MAX),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    // D1 timed every statement for us; PostgreSQL does not. Without a ceiling a
+    // statement that waits on a lock holds its connection for as long as the
+    // lock does, and five of those take the whole instance down with
+    // "timeout exceeded when trying to connect". These apply per statement, so
+    // a long multi-statement batch is still fine.
+    statement_timeout: 30_000,
+    query_timeout: 35_000,
+    // Recycle connections on an interval too: a failover or a pooler restart
+    // otherwise leaves this container reusing dead ones until it happens to hit
+    // an idle timeout.
+    maxLifetimeSeconds: 1_800,
   });
 
   // 空闲连接被服务端断开时 Pool 会发出 'error'；没有监听器的话 Node 把它当
@@ -51,36 +75,8 @@ function createDb() {
 
   const db = drizzle(pool, { schema });
 
-  /**
-   * D1 ran `db.batch()` as one transaction over one connection and handed back
-   * one result array per statement. node-postgres has no such method, so this
-   * reimplements it: a single client, BEGIN/COMMIT, statements in order. Unlike
-   * the better-sqlite3 shim this replaced, a failure midway really does roll
-   * back — the callers rely on that.
-   */
-  // oxlint-disable-next-line typescript/no-explicit-any -- D1 typed batch results `any[]`; callers still index into them.
-  const batch = async (queries: readonly unknown[]): Promise<any[]> => {
-    const client: PoolClient = await pool.connect();
-    try {
-      await client.query("begin");
-      // oxlint-disable-next-line typescript/no-explicit-any -- one row array per statement, as D1 returned them.
-      const results: any[] = [];
-      for (const query of queries as {
-        toSQL: () => { sql: string; params: unknown[] };
-      }[]) {
-        const { sql: text, params } = query.toSQL();
-        const result = await client.query(text, params);
-        results.push(result.rows);
-      }
-      await client.query("commit");
-      return results;
-    } catch (error) {
-      await client.query("rollback").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
-  };
+  // The D1-shaped batch the whole repo calls. See `./batch.ts`.
+  const batch = (queries: readonly unknown[]) => runBatch(pool, queries);
 
   return Object.assign(db, { batch });
 }

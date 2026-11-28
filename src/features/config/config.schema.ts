@@ -42,6 +42,15 @@ export const SystemConfigSchema = z.object({
       webhooks: z.array(legacyWebhookEndpointSchema).optional(),
     })
     .optional(),
+  // AI 写作辅助（摘要生成等）：OpenAI 兼容网关。apiKey 仅服务端读取，
+  // admin 快照里脱敏（见 config.service 的 redactSnapshot）。
+  ai: z
+    .object({
+      baseUrl: z.string().optional(),
+      apiKey: z.string().optional(),
+      model: z.string().optional(),
+    })
+    .optional(),
   site: SiteConfigInputSchema.optional(),
 });
 
@@ -70,6 +79,12 @@ export const DEFAULT_CONFIG: SystemConfig = {
       url: "",
       secret: "",
     },
+  },
+  ai: {
+    // 留空 = 使用内置的 EO AI 网关地址。
+    baseUrl: "",
+    apiKey: "",
+    model: "",
   },
   site: blogConfig satisfies SiteConfigInput,
 };

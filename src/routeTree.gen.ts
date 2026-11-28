@@ -59,6 +59,7 @@ import { Route as AdminFriendLinksIndexRouteImport } from './routes/admin/friend
 import { Route as AdminMediaIndexRouteImport } from './routes/admin/media/index'
 import { Route as AdminPostsIndexRouteImport } from './routes/admin/posts/index'
 import { Route as AdminSettingsIndexRouteImport } from './routes/admin/settings/index'
+import { Route as AdminSettingsAiRouteImport } from './routes/admin/settings/ai'
 import { Route as AdminSettingsMaintenanceRouteImport } from './routes/admin/settings/maintenance'
 import { Route as AdminSettingsNotificationsRouteImport } from './routes/admin/settings/notifications'
 import { Route as AdminSettingsSiteRouteImport } from './routes/admin/settings/site'
@@ -317,6 +318,11 @@ const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminSettingsRouteRoute,
 } as any)
+const AdminSettingsAiRoute = AdminSettingsAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => AdminSettingsRouteRoute,
+} as any)
 const AdminSettingsMaintenanceRoute =
   AdminSettingsMaintenanceRouteImport.update({
     id: '/maintenance',
@@ -403,6 +409,7 @@ export interface FileRoutesByFullPath {
   '/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
+  '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
@@ -456,6 +463,7 @@ export interface FileRoutesByTo {
   '/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
+  '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/_public/post/$slug': typeof PublicPostSlugRoute
   '/admin/access/agent-skill': typeof AdminAccessAgentSkillRoute
   '/admin/access/api-keys': typeof AdminAccessApiKeysRoute
+  '/admin/settings/ai': typeof AdminSettingsAiRoute
   '/admin/settings/maintenance': typeof AdminSettingsMaintenanceRoute
   '/admin/settings/notifications': typeof AdminSettingsNotificationsRoute
   '/admin/settings/site': typeof AdminSettingsSiteRoute
@@ -575,6 +584,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
+    | '/admin/settings/ai'
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/post/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
+    | '/admin/settings/ai'
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
@@ -687,6 +698,7 @@ export interface FileRouteTypes {
     | '/_public/post/$slug'
     | '/admin/access/agent-skill'
     | '/admin/access/api-keys'
+    | '/admin/settings/ai'
     | '/admin/settings/maintenance'
     | '/admin/settings/notifications'
     | '/admin/settings/site'
@@ -1074,6 +1086,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsIndexRouteImport
       parentRoute: typeof AdminSettingsRouteRoute
     }
+    '/admin/settings/ai': {
+      id: '/admin/settings/ai'
+      path: '/ai'
+      fullPath: '/admin/settings/ai'
+      preLoaderRoute: typeof AdminSettingsAiRouteImport
+      parentRoute: typeof AdminSettingsRouteRoute
+    }
     '/admin/settings/maintenance': {
       id: '/admin/settings/maintenance'
       path: '/maintenance'
@@ -1247,6 +1266,7 @@ const AdminPostsRouteRouteWithChildren = AdminPostsRouteRoute._addFileChildren(
 )
 
 interface AdminSettingsRouteRouteChildren {
+  AdminSettingsAiRoute: typeof AdminSettingsAiRoute
   AdminSettingsMaintenanceRoute: typeof AdminSettingsMaintenanceRoute
   AdminSettingsNotificationsRoute: typeof AdminSettingsNotificationsRoute
   AdminSettingsSiteRoute: typeof AdminSettingsSiteRoute
@@ -1254,6 +1274,7 @@ interface AdminSettingsRouteRouteChildren {
 }
 
 const AdminSettingsRouteRouteChildren: AdminSettingsRouteRouteChildren = {
+  AdminSettingsAiRoute: AdminSettingsAiRoute,
   AdminSettingsMaintenanceRoute: AdminSettingsMaintenanceRoute,
   AdminSettingsNotificationsRoute: AdminSettingsNotificationsRoute,
   AdminSettingsSiteRoute: AdminSettingsSiteRoute,
