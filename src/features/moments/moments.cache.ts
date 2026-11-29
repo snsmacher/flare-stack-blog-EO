@@ -3,6 +3,7 @@ import * as MomentRepo from "@/features/moments/data/moments.data";
 import {
   LatestMomentsSchema,
   MomentListResponseSchema,
+  MomentsExistSchema,
   PublicMomentSchema,
 } from "@/features/moments/schema/moments.schema";
 import { toPublicMoment } from "@/features/moments/utils/public-moment";
@@ -50,6 +51,18 @@ export const momentById = defineEntry({
 
 // Also tells the public layout whether any Moment exists, so every page's
 // navigation reads one small entry.
+export const momentsExists = defineEntry({
+  name: "moments.exists",
+  namespace: "moments:exists",
+  key: () => ["moments", "exists"],
+  schema: MomentsExistSchema,
+  ttl: "7d",
+  invalidatedBy: ["moment.changed"],
+  load: async (context) => ({
+    exists: await MomentRepo.hasMoments(context.db),
+  }),
+});
+
 export const latestMoments = defineEntry({
   name: "moments.latest",
   key: (_params: Record<string, never>) => ["moments", "latest"],

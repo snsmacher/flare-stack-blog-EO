@@ -7,6 +7,7 @@ import {
   MomentsExistSchema,
   PublicMomentSchema,
 } from "@/features/moments/schema/moments.schema";
+import * as MomentsCache from "@/features/moments/moments.cache";
 import * as MomentService from "@/features/moments/services/moments.service";
 import {
   LATEST_MOMENTS_COUNT,
@@ -49,9 +50,7 @@ const exists = publicProcedure
     tags: ["Moments"],
   })
   .output(MomentsExistSchema)
-  .handler(async ({ context }) => ({
-    exists: await MomentService.momentsExist(context),
-  }));
+  .handler(({ context }) => MomentsCache.momentsExists.get(context, {}));
 
 const byId = publicProcedure
   .errors({
