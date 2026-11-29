@@ -40,6 +40,11 @@ export type PublicPostSnapshot = {
   // Snapshots written before pinning left the snapshot may still carry a
   // pinnedAt; nothing reads it.
   cover: PublicPostCover | null;
+  // Minutes the body takes to read, settled at publish time. Optional because
+  // snapshots written before it existed have none: list queries drop the body
+  // from snapshots that carry this, and those older ones have to keep it,
+  // since their read time can only be counted from the body itself.
+  readTimeMinutes?: number;
 };
 
 export function newSaveToken() {

@@ -26,11 +26,15 @@ export const CACHE_CONTROL = {
     "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
     "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
   },
-  // Public HTML and site documents. Kept short because EdgeOne has no
-  // Cache-Tag purge here: a published edit has to show up on its own.
+  // Public HTML and site documents. A published edit has to show up on its
+  // own, so the window is the price of immediacy — and at 60s the edge was
+  // revalidating on nearly every request, because a blog's traffic is sparse
+  // enough that most gaps between visits exceed a minute. An hour cuts the
+  // cloud-function invocations by an order of magnitude and still lets a
+  // publish appear without anyone touching the console.
   html: {
-    "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=1800",
-    "CDN-Cache-Control": "public, max-age=60, stale-while-revalidate=1800",
+    "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+    "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
   },
   swr: {
     "Cache-Control": "public, max-age=0, s-maxage=1, stale-while-revalidate=604800",

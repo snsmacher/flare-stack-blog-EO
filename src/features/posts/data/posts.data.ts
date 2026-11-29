@@ -61,6 +61,20 @@ const DEFAULT_SITEMAP_BATCH_SIZE = 500;
 
 const snapshotPublishedAt = sql<string>`${PostsTable.publicSnapshotJson}->>'publishedAt'`;
 
+/**
+ * The public snapshot as a list needs it. A snapshot that settled its read
+ * time at publish gives up its body — a card shows a title, a summary, a cover
+ * and a minute count, and the body is by far the largest part of the row.
+ * Snapshots written before that field existed keep theirs: their read time can
+ * only be counted from the body, so dropping it would report every one of them
+ * as a zero-minute read.
+ */
+const publicSnapshotForList = sql<PublicPostSnapshot | null>`case
+  when jsonb_exists(${PostsTable.publicSnapshotJson}, 'readTimeMinutes')
+  then ${PostsTable.publicSnapshotJson} - 'contentJson'
+  else ${PostsTable.publicSnapshotJson}
+end`;
+
 async function hydratePublicPosts(
   db: DB,
   rows: Array<{
@@ -383,7 +397,7 @@ export async function getPostsCursor(
       status: PostsTable.status,
       createdAt: PostsTable.createdAt,
       pinnedAt: PostsTable.pinnedAt,
-      publicSnapshotJson: PostsTable.publicSnapshotJson,
+      publicSnapshotJson: publicSnapshotForList,
     })
     .from(PostsTable)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
@@ -408,7 +422,7 @@ export async function getHomePosts(db: DB, requestedPage: number) {
       status: PostsTable.status,
       createdAt: PostsTable.createdAt,
       pinnedAt: PostsTable.pinnedAt,
-      publicSnapshotJson: PostsTable.publicSnapshotJson,
+      publicSnapshotJson: publicSnapshotForList,
     })
     .from(PostsTable)
     .where(buildPostWhereClause({ publicOnly: true }))
@@ -439,7 +453,7 @@ export async function getPublishedPostsForSitemapBatch(
     .select({
       id: PostsTable.id,
       publicSlug: PostsTable.publicSlug,
-      publicSnapshotJson: PostsTable.publicSnapshotJson,
+      publicSnapshotJson: publicSnapshotForList,
     })
     .from(PostsTable)
     .where(
@@ -524,7 +538,7 @@ export async function findPinnedPosts(db: DB) {
       status: PostsTable.status,
       createdAt: PostsTable.createdAt,
       pinnedAt: PostsTable.pinnedAt,
-      publicSnapshotJson: PostsTable.publicSnapshotJson,
+      publicSnapshotJson: publicSnapshotForList,
     })
     .from(PostsTable)
     .where(
@@ -547,7 +561,7 @@ export async function findPostsByIds(db: DB, ids: number[]) {
       status: PostsTable.status,
       createdAt: PostsTable.createdAt,
       pinnedAt: PostsTable.pinnedAt,
-      publicSnapshotJson: PostsTable.publicSnapshotJson,
+      publicSnapshotJson: publicSnapshotForList,
     })
     .from(PostsTable)
     .where(

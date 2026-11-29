@@ -43,6 +43,7 @@ import { toIsoOrNull } from "@/features/posts/public-snapshot";
 import type { PublicPostCover } from "@/lib/db/schema";
 
 import {
+  estimateReadTimeMinutes,
   extractMediaPathImages,
   slugify,
 } from "@/features/posts/utils/content";
@@ -944,7 +945,13 @@ export async function publishPost(
     publishedPost.contentJson,
     publishedPost.publicSnapshotJson?.contentJson,
   );
-  const snapshot = { ...floor, contentJson: snapshotContent };
+  const snapshot = {
+    ...floor,
+    contentJson: snapshotContent,
+    // Settled here so list queries can drop the body and still show a read
+    // time: counting it from the body would force every card to carry one.
+    readTimeMinutes: estimateReadTimeMinutes(snapshotContent),
+  };
   const snapshotTooLarge = contentTooLarge("publicSnapshot", snapshot);
   if (snapshotTooLarge) return err(snapshotTooLarge);
   const previousPublicSlug = publishedPost.publicSlug;

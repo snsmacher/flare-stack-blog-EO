@@ -59,7 +59,10 @@ export function mapSnapshotToPublicPost(
     pinnedAt: row.pinnedAt,
     createdAt: row.createdAt,
     updatedAt: publicModifiedAt(snapshot),
-    readTimeInMinutes: estimateReadTimeMinutes(snapshot.contentJson),
+    // Settled at publish time; counted here only for snapshots written before
+    // that, which still carry their body.
+    readTimeInMinutes:
+      snapshot.readTimeMinutes ?? estimateReadTimeMinutes(snapshot.contentJson),
     tags,
     category,
     cover: toPublicCover(snapshot.cover),
