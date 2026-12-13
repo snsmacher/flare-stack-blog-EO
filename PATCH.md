@@ -29,7 +29,7 @@ bun run lint && bun run typecheck && bun run test:node
 
 - `bun run typecheck` / `bun run build` 之后 `src/paraglide/runtime.js` 可能被改写，提交前用 `git checkout -- src/paraglide/runtime.js` 还原（AGENTS.md 规定）。
 - 不要跳过 husky 钩子；钩子挂了通常是真问题。
-- 构建日志里看 `[bake-probe]` 一行：应只列出已烘焙的公开配置和缺失名单，外加永不烘焙的运行时变量清单。
+- 构建日志里看 `[bake-probe]` 一行：应只列出已烘焙的公开配置和缺失名单，外加永不烘焙的密钥清单。
 
 ---
 
@@ -37,21 +37,21 @@ bun run lint && bun run typecheck && bun run test:node
 
 ### 改了什么
 
-- `vite.config.ts`：`bakeSecretsForSsr()` 改名 `bakePublicConfigForSsr()`，插件名同步改成 `bake-public-config-for-ssr`。烘焙名单只剩公开配置：`BETTER_AUTH_URL`、`DOMAIN`、`GITHUB_CLIENT_ID`、`PG_POOL_MAX`、`UMAMI_WEBSITE_ID`、`UMAMI_SRC`、`UMAMI_API_URL`、`UPDATE_CHECK_REPO`。下面这些**永远不再烘焙**，只在请求期从运行时变量读：`DATABASE_URL`、`DATABASE_URL_DIRECT`、`BETTER_AUTH_SECRET`、`GITHUB_CLIENT_SECRET`、`UMAMI_API_KEY`、`UMAMI_USERNAME`、`UMAMI_PASSWORD`、`GITHUB_TOKEN`、`TURNSTILE_SECRET_KEY`。删掉了现在无用的 `resolveDatabaseUrl` 导入。`[bake-probe]` 日志现在分开列出"已烘焙 / 缺失 / 永不烘焙"三组名单。
-- `src/lib/http/turnstile.ts`：`TURNSTILE_SECRET_KEY` 未设时的提示从"填进构建环境"改成"填在 EdgeOne 控制台的运行时变量"。
+- `vite.config.ts`：`bakeSecretsForSsr()` 改名 `bakePublicConfigForSsr()`，插件名同步改成 `bake-public-config-for-ssr`。烘焙名单只剩公开配置：`BETTER_AUTH_URL`、`DOMAIN`、`GITHUB_CLIENT_ID`、`PG_POOL_MAX`、`UMAMI_WEBSITE_ID`、`UMAMI_SRC`、`UMAMI_API_URL`、`UPDATE_CHECK_REPO`。下面这些**永远不再烘焙**，构建期即使读到也不会进产物，只在请求期从 `process.env` 读：`DATABASE_URL`、`DATABASE_URL_DIRECT`、`BETTER_AUTH_SECRET`、`GITHUB_CLIENT_SECRET`、`UMAMI_API_KEY`、`UMAMI_USERNAME`、`UMAMI_PASSWORD`、`GITHUB_TOKEN`、`TURNSTILE_SECRET_KEY`。删掉了现在无用的 `resolveDatabaseUrl` 导入。`[bake-probe]` 日志现在分开列出"已烘焙 / 缺失 / 永不烘焙"三组名单。
+- `src/lib/http/turnstile.ts`：`TURNSTILE_SECRET_KEY` 未设时的提示从"填进构建环境"改成"填在 EdgeOne 控制台的环境变量"。
 - `.env.example`、`README.md`、`docs/deployment.md`：变量表按"运行时密钥 / 构建期公开配置"两类重写，密钥行标了 `[运行时]`；部署文档 3.2 节按两类分表，排错表里 `Invalid environment variables`、`DATABASE_URL is not set`、缓存陈旧三行的原因和处理也按新模型改了。
 
 ### 为什么这样改
 
-烘焙进 SSR 包的值是构建产物里的字面量：构建输出、sourcemap、构建缓存一旦外泄，密钥就跟着外泄，而且轮换密钥还得重新构建。运行时变量由 `scripts/patch-eo-handler.mjs` 在首次调用时把 `context.env` 合并进 `process.env`，`src/lib/env/node-bindings.ts` 的 getter 是懒加载、`serverEnv` 每次调用都重读 `process.env`，所以请求期读运行时变量是通的——改动不需要动读取侧的代码。
+烘焙进 SSR 包的值是构建产物里的字面量：构建输出、sourcemap、构建缓存一旦外泄，密钥就跟着外泄，而且轮换密钥还得重新构建。密钥改由 `scripts/patch-eo-handler.mjs` 在首次调用时把 `context.env` 合并进 `process.env`，`src/lib/env/node-bindings.ts` 的 getter 是懒加载、`serverEnv` 每次调用都重读 `process.env`，所以请求期读到密钥是通的——改动不需要动读取侧的代码。**注意 EdgeOne 控制台只有一个环境变量入口，不区分构建变量和运行时变量**：不烘焙靠的是 `vite.config.ts` 的名单，不是控制台的分类。
 
 ### ⚠️ 应用后必须立即做的事（EdgeOne 控制台）
 
 1. **轮换下面每一个密钥**——旧值已经烘焙进过往的构建产物，补丁本身救不了已经外泄过的旧值：
    `DATABASE_URL`（换数据库密码后重配连接串）、`BETTER_AUTH_SECRET`（换掉会让所有登录会话失效）、`GITHUB_CLIENT_SECRET`（GitHub OAuth App 里重新生成）、`UMAMI_API_KEY` / `UMAMI_USERNAME` / `UMAMI_PASSWORD`、`GITHUB_TOKEN`、`TURNSTILE_SECRET_KEY`。
-2. 把这些密钥**从构建环境变量移到控制台的环境变量（运行时变量）**里；公开配置（`BETTER_AUTH_URL`、`DOMAIN` 等）留在构建环境变量。
+2. 变量**不需要挪位置**——EdgeOne 控制台只有一个环境变量入口（「项目设置 → 环境管理 → 环境变量」），不区分构建变量和运行时变量。只要确认这些密钥在控制台里都有值即可；是否进产物由 `vite.config.ts` 的烘焙名单决定，密钥已不在名单里，所以构建期读到也不会被写进产物。
 3. 重新部署一次。轮换密钥以后再改密钥只需重新部署，不必重新构建。
-4. 注意：EdgeOne 控制台里"构建变量"与"运行时变量"的确切入口名称以控制台实际界面为准；如果控制台没有区分两类变量的入口，请先在控制台确认后再部署，不要把密钥留在构建变量里。
+4. 注意：EdgeOne 控制台里只有一套环境变量，没有"构建变量"与"运行时变量"的区分入口，不需要去找第二类。变量变更只对新部署生效，所以轮换后要重新部署一次。
 
 ---
 
@@ -71,7 +71,7 @@ bun run lint && bun run typecheck && bun run test:node
 
 ### 没有做的事：`CreatePurgeTask` 没有接进来
 
-CHANGELOG 1.4.2 只提了一句 `CreatePurgeTask`，代码库和文档里没有它的实现、凭据或调用示例。接它需要腾讯云 API 凭据（SecretId/SecretKey）+ ZoneId + TC3 签名客户端，代码库里一样都没有；没有真实 EdgeOne 账号可验证，硬写一个没测过的凭据调用路径比不接更危险。所以本次只做到"失败大声报错 + TTL 兜底"。想彻底解决：按腾讯云文档实现 `CreatePurgeTask`（按 URL / 目录 / Cache-Tag 清除），把凭据放在 EdgeOne 控制台的运行时变量里，先在测试域名上验证通过再上线；接通后 `s-maxage` 可以调回 3600。
+CHANGELOG 1.4.2 只提了一句 `CreatePurgeTask`，代码库和文档里没有它的实现、凭据或调用示例。接它需要腾讯云 API 凭据（SecretId/SecretKey）+ ZoneId + TC3 签名客户端，代码库里一样都没有；没有真实 EdgeOne 账号可验证，硬写一个没测过的凭据调用路径比不接更危险。所以本次只做到"失败大声报错 + TTL 兜底"。想彻底解决：按腾讯云文档实现 `CreatePurgeTask`（按 URL / 目录 / Cache-Tag 清除），把凭据放在 EdgeOne 控制台的环境变量里，先在测试域名上验证通过再上线；接通后 `s-maxage` 可以调回 3600。
 
 ### 手动操作
 

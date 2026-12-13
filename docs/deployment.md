@@ -91,9 +91,11 @@ Makers 控制台 → 新建项目 → 导入 Git 仓库 → 选本仓库的 `mai
 
 ### 3.2 环境变量（关键）
 
-变量分两类，填错地方会直接导致线上读不到值：
+**所有变量填在同一个地方**：EdgeOne 控制台「项目设置 → 环境管理 → 环境变量」。
 
-**（A）运行时变量——密钥，永不烘焙。** 填在 EdgeOne 控制台的**环境变量**里（不是构建变量）。`scripts/patch-eo-handler.mjs` 会在首次调用时把 `context.env` 合并进 `process.env`，应用在请求期经 `src/lib/env/node-bindings.ts` 的懒 getter / `serverEnv` 读到。**轮换密钥后重新部署一次即可生效，不必为换密钥重新构建。** 但注意：旧值已经烘焙进过往的构建产物，应用本补丁后必须立即轮换下面每一项，否则旧构建产物一旦外泄，旧密钥仍然有效。
+EdgeOne **不区分**「构建变量」和「运行时变量」——同一套变量，构建期和运行期都能读到。所以下面的分组说的不是「填在哪里」，而是**代码怎么处理它们**：区别在 `vite.config.ts` 的烘焙名单，不在控制台。
+
+**（A）密钥——构建期可见，但不会进产物。** 这些变量不在 `bake-public-config-for-ssr` 的名单里，所以构建期就算读到，也不会被 `define` 写成产物里的字面量。运行期由 `scripts/patch-eo-handler.mjs` 在首次调用时把 `context.env` 合并进 `process.env`，应用经 `src/lib/env/node-bindings.ts` 的懒 getter / `serverEnv` 在请求期读到。**轮换密钥后重新部署一次即可生效，不必为换密钥重新构建。** 但注意：应用本补丁**之前**的构建产物里仍然烘焙着旧值，所以上线后必须立即轮换下面每一项，否则旧产物一旦外泄，旧密钥仍然有效。
 
 | 变量 | 必填 | 用途与注意 |
 | --- | --- | --- |
@@ -105,7 +107,7 @@ Makers 控制台 → 新建项目 → 导入 Git 仓库 → 选本仓库的 `mai
 | `TURNSTILE_SECRET_KEY` | 否 | 评论等人机验证的服务端密钥，与 `VITE_TURNSTILE_SITE_KEY` 一起配；都不填则静默放行 |
 | `GITHUB_TOKEN` | 否 | 更新检查走 GitHub API 时用；不填则用 HEAD 请求看重定向 |
 
-**（B）构建期烘焙——公开配置。** 填在 EdgeOne 控制台的**构建环境变量**里，由 `vite.config.ts` 的 `bake-public-config-for-ssr` 烘焙进 SSR 包，**改完必须重新构建一次**，否则线上跑的还是旧值。构建日志的 `[bake-probe]` 一行列出已烘焙与缺失的名单，以及永不烘焙的运行时变量清单。
+**（B）公开配置——构建期烘焙进产物。** 这些变量在 `bake-public-config-for-ssr` 的烘焙名单里，会被写成 SSR 包里的字面量，**改完必须重新构建一次**，否则线上跑的还是旧值。构建日志的 `[bake-probe]` 一行列出已烘焙、缺失，以及永不烘焙的三组名单。
 
 | 变量 | 必填 | 用途与注意 |
 | --- | --- | --- |
@@ -197,7 +199,7 @@ EdgeOne 的构建产物不留在仓库里（`.edgeone/`、`dist/` 都被忽略�
 | 症状 | 大概率原因 | 处理 |
 | --- | --- | --- |
 | 全站 500，日志里有 `Class extends value #<Object> is not a constructor` | `handler.js` 没打 pg-pool 补丁 | 确认构建命令是 `bun run build`（含补丁），看构建日志里有没有 `[eo-env-patch]` 两行 |
-| 全站 500，日志里是 `Invalid environment variables` | 运行时变量漏了（常见于 `BETTER_AUTH_SECRET`、`DOMAIN`） | 对照 `.env.example` 补齐 EdgeOne 控制台的**环境变量**（密钥）与**构建环境变量**（公开配置）；构建日志的 `[bake-probe]` 一行列出了已烘焙与缺失的名单，以及永不烘焙的运行时变量清单 |
+| 全站 500，日志里是 `Invalid environment variables` | 环境变量漏了（常见于 `BETTER_AUTH_SECRET`、`DOMAIN`） | 对照 `.env.example` 在 EdgeOne 控制台「环境管理 → 环境变量」补齐——**只有一个入口，不用找第二个**；构建日志的 `[bake-probe]` 一行列出已烘焙与缺失的名单 |
 | 全站 500，日志里是 `DATABASE_URL is not set` | 控制台的环境变量没配 `DATABASE_URL` | 控制台的环境变量里补上后重新部署；本仓库不再内置任何兜底连接串 |
 | 页面能开但没数据 | `DATABASE_URL` 指错库、或连到了没建表的库 | 本地用同一条串跑 `bun run db:push` 复查；函数日志里有 PG 连接错误详情 |
 | 登录后回到首页但仍是未登录 | `BETTER_AUTH_URL` 带尾斜杠、或与 `DOMAIN` 不一致 | 两者改成同一域名，重新构建；浏览器清 cookie 再试 |
