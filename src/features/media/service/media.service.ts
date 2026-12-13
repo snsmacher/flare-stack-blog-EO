@@ -20,7 +20,7 @@ import {
   isSameImageType,
 } from "@/features/media/utils/media.utils";
 import { momentHeading } from "@/features/moments/utils/moment-heading";
-import { purgeWorkersCache } from "@/features/cache/workers-cache";
+import { purgeEdgeCacheBestEffort } from "@/features/cache/workers-cache";
 import { mediaPurgeTarget } from "@/features/cache/workers-cache-policy";
 import * as PostMediaRepo from "@/features/posts/data/post-media.data";
 import { CACHE_CONTROL } from "@/lib/constants";
@@ -215,7 +215,13 @@ export async function replaceImage(
   if (!updated) {
     return err({ reason: "MEDIA_NOT_FOUND" });
   }
-  await purgeWorkersCache(context.executionCtx, mediaPurgeTarget(input.key));
+  // Best-effort: the file was already replaced (and the new URL carries a
+  // `?v=` cache-buster), so a failed edge purge must not turn the replace
+  // into a 500. The failure is logged loudly by the helper instead.
+  await purgeEdgeCacheBestEffort(
+    context.executionCtx,
+    mediaPurgeTarget(input.key),
+  );
   return ok(updated);
 }
 

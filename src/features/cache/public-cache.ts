@@ -7,7 +7,10 @@ import type {
   PublicCacheReadContext,
   PublicCacheReason,
 } from "./types";
-import { purgeWorkersCache } from "./workers-cache";
+import {
+  purgeEdgeCacheBestEffort,
+  purgeWorkersCache,
+} from "./workers-cache";
 import { purgeOptionsFor } from "./workers-cache-policy";
 
 type InvalidateContext = BaseContext & {
@@ -220,7 +223,16 @@ async function invalidateEntry(
   let version: string | undefined;
   if (entry.namespace) {
     const generation = await readGeneration(context, entry.namespace);
-    if (generation === null) return;
+    if (generation === null) {
+      // The generation read already logged the error. Returning silently
+      // here used to skip the invalidation entirely while the caller
+      // believed it had happened — the entry stayed cached for its full
+      // TTL. Fail loudly instead; `run()` logs per-entry failures without
+      // failing the mutation that triggered them.
+      throw new Error(
+        `public cache invalidate failed for entry "${entry.name}": could not read its generation`,
+      );
+    }
     version = generation;
   }
 
@@ -235,11 +247,25 @@ async function run(
   context: InvalidateContext,
   params: Record<string, unknown>,
 ): Promise<void> {
-  await Promise.all(
+  // One entry's KV failure must not silently cancel the rest, and must not
+  // fail the content mutation that triggered the invalidation. Log each
+  // failure loudly; the entries that did invalidate still did.
+  const results = await Promise.allSettled(
     registry
       .filter((entry) => entry.invalidatedBy.includes(reason))
       .map((entry) => invalidateEntry(entry, context, params)),
   );
+  for (const result of results) {
+    if (result.status === "rejected") {
+      console.error(
+        JSON.stringify({
+          message: "public cache invalidate failed for an entry",
+          reason,
+          error: String(result.reason),
+        }),
+      );
+    }
+  }
 }
 
 export function defineEntry<
@@ -273,21 +299,21 @@ export function defineEntry<
 export const invalidate = {
   async postPopularityUpdated(context: InvalidateContext) {
     await run("post-popularity.updated", context, {});
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("post-popularity.updated", {}),
     );
   },
   async postPublished(context: InvalidateContext, params: { slug: string }) {
     await run("post.published", context, params);
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("post.published", params),
     );
   },
   async postDeleted(context: InvalidateContext, params: { slug: string }) {
     await run("post.deleted", context, params);
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("post.deleted", params),
     );
@@ -303,7 +329,7 @@ export const invalidate = {
     params: { id: number; navigationChanged: boolean },
   ) {
     await run("moment.changed", context, { id: params.id });
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("moment.changed", {
         momentId: params.id,
@@ -320,7 +346,7 @@ export const invalidate = {
         slugs.map((slug) => run("tag.changed", context, { slug })),
       );
     }
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("tag.changed", slugs.length > 0 ? { slugs } : {}),
     );
@@ -337,29 +363,44 @@ export const invalidate = {
         slugs.map((slug) => run("category.changed", context, { slug })),
       );
     }
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("category.changed", slugs.length > 0 ? { slugs } : {}),
     );
   },
   async friendLinksChanged(context: InvalidateContext) {
     await run("friend-links.changed", context, {});
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("friend-links.changed", {}),
     );
   },
   async siteConfigChanged(context: InvalidateContext) {
     await run("site-config.changed", context, {});
-    await purgeWorkersCache(
+    await purgeEdgeCacheBestEffort(
       context.executionCtx,
       purgeOptionsFor("site-config.changed", {}),
     );
   },
   async all(context: InvalidateContext) {
-    await Promise.all(
+    // The admin asked for this invalidation explicitly, so unlike the
+    // content mutations above, a failed edge purge must NOT be swallowed
+    // here: the endpoint would otherwise answer success while the edge
+    // copy stays stale. KV entries still invalidate best-effort first.
+    const results = await Promise.allSettled(
       registry.map((entry) => invalidateEntry(entry, context, {})),
     );
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error(
+          JSON.stringify({
+            message: "public cache invalidate failed for an entry",
+            reason: "all",
+            error: String(result.reason),
+          }),
+        );
+      }
+    }
     await purgeWorkersCache(context.executionCtx, purgeOptionsFor("all", {}));
   },
 };

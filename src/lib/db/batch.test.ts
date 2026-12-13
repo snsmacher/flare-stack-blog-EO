@@ -101,6 +101,47 @@ describe("runBatch", () => {
     expect(client.release).toHaveBeenCalledWith(undefined);
   });
 
+  it("refuses the same builder in two concurrent batches instead of corrupting a transaction", async () => {
+    const { client, statements } = stubClient(() => [["tok-1"]]);
+    const db = drizzle({} as never, { schema: {} });
+    const update = db
+      .update(PostsTable)
+      .set({ title: "x" })
+      .where(eq(PostsTable.id, 1))
+      .returning({ saveToken: PostsTable.saveToken });
+
+    const pool = stubPool(client);
+    const results = await Promise.allSettled([
+      runBatch(pool, [update]),
+      runBatch(pool, [update]),
+    ]);
+
+    // Exactly one batch wins the builder; the other is refused outright and
+    // rolls back, instead of both batches sharing one session slot and
+    // running statements on each other's connection.
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.filter((r) => r.status === "rejected");
+    expect(rejected).toHaveLength(1);
+    // `reason` is an Error, not a string — String() keeps the message match
+    // working without widening the assertion to the whole object.
+    expect(String((rejected[0] as PromiseRejectedResult).reason)).toMatch(
+      /already running in another batch/,
+    );
+    expect(statements).toContain("rollback");
+  });
+
+  it("refuses an over-long batch before taking a connection", async () => {
+    const { client, statements } = stubClient(() => []);
+    const many = Array.from({ length: 1001 }, () => ({
+      toSQL: () => ({ sql: "select 1", params: [] }),
+    }));
+
+    await expect(runBatch(stubPool(client), many)).rejects.toThrow(
+      /1000-statement batch limit/,
+    );
+    expect(statements).toEqual([]);
+  });
+
   it("destroys the connection when the rollback itself fails", async () => {
     const { client } = stubClient((sql) => {
       if (sql === "rollback") throw new Error("connection gone");

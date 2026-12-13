@@ -19,7 +19,7 @@ export function turnstileSecret(env: Env): string | null {
     console.warn(
       JSON.stringify({
         message: "TURNSTILE_SECRET_KEY is unset: human verification is off",
-        hint: "set it in the build environment; see docs/deployment.md",
+        hint: "set it in the EdgeOne console's runtime variables (it is never baked into the build); see docs/deployment.md",
       }),
     );
   }

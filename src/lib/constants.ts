@@ -20,21 +20,29 @@ export const SEARCH_TEXT_MAX_LENGTH = 200;
  * which would cancel `stale-while-revalidate`. With SWR an expired entry is
  * served immediately while the edge refreshes it behind the reader's back, so
  * the first view after expiry is still fast.
+ *
+ * The 15-minute window (was 1 hour) is deliberate: the edge purge is
+ * currently best-effort on EdgeOne — `purgeWorkersCache` has no Workers RPC
+ * to call through, and `CreatePurgeTask` is not wired up yet — so the TTL is
+ * the only thing that bounds how stale a published page can look. Fifteen
+ * minutes keeps a publish visible reasonably fast without going back to the
+ * 60-second window that revalidated on nearly every sparse visit. Once a
+ * real purge integration lands, the window can go back up; see PATCH.md.
  */
 export const CACHE_CONTROL = {
   public: {
-    "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
-    "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=3600",
+    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
   },
   // Public HTML and site documents. A published edit has to show up on its
   // own, so the window is the price of immediacy — and at 60s the edge was
   // revalidating on nearly every request, because a blog's traffic is sparse
-  // enough that most gaps between visits exceed a minute. An hour cuts the
-  // cloud-function invocations by an order of magnitude and still lets a
-  // publish appear without anyone touching the console.
+  // enough that most gaps between visits exceed a minute. Fifteen minutes
+  // still cuts cloud-function invocations sharply versus a minute, and with
+  // no working edge purge it is the bound on how stale a publish can look.
   html: {
-    "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
-    "CDN-Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=3600",
+    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
   },
   swr: {
     "Cache-Control": "public, max-age=0, s-maxage=1, stale-while-revalidate=604800",

@@ -91,27 +91,33 @@ Makers 控制台 → 新建项目 → 导入 Git 仓库 → 选本仓库的 `mai
 
 ### 3.2 环境变量（关键）
 
-**这批变量是构建期烘焙进 SSR 包的**（`vite.config.ts` 的 `bake-secrets-for-ssr`），所以：
+变量分两类，填错地方会直接导致线上读不到值：
 
-- 填在 EdgeOne 控制台的**构建环境变量**里，不是运行时变量；
-- **改完必须重新构建一次**，否则线上跑的还是旧值；
-- 运行时改不生效，这是烘焙机制的唯一操作负担。
+**（A）运行时变量——密钥，永不烘焙。** 填在 EdgeOne 控制台的**环境变量**里（不是构建变量）。`scripts/patch-eo-handler.mjs` 会在首次调用时把 `context.env` 合并进 `process.env`，应用在请求期经 `src/lib/env/node-bindings.ts` 的懒 getter / `serverEnv` 读到。**轮换密钥后重新部署一次即可生效，不必为换密钥重新构建。** 但注意：旧值已经烘焙进过往的构建产物，应用本补丁后必须立即轮换下面每一项，否则旧构建产物一旦外泄，旧密钥仍然有效。
 
 | 变量 | 必填 | 用途与注意 |
 | --- | --- | --- |
 | `DATABASE_URL` | 是 | 运行时的 PG 连接串，密码要 URL 编码 |
 | `DATABASE_URL_DIRECT` | 迁移时 | 直连端点，只给 drizzle-kit 用 |
 | `BETTER_AUTH_SECRET` | 是 | 至少 32 字符。换掉会让所有登录会话失效 |
+| `GITHUB_CLIENT_SECRET` | 是 | 见 3.4 |
+| `UMAMI_API_KEY` / `UMAMI_USERNAME` / `UMAMI_PASSWORD` | 否 | Umami API 凭据；API Key 与账号密码不要同时配 |
+| `TURNSTILE_SECRET_KEY` | 否 | 评论等人机验证的服务端密钥，与 `VITE_TURNSTILE_SITE_KEY` 一起配；都不填则静默放行 |
+| `GITHUB_TOKEN` | 否 | 更新检查走 GitHub API 时用；不填则用 HEAD 请求看重定向 |
+
+**（B）构建期烘焙——公开配置。** 填在 EdgeOne 控制台的**构建环境变量**里，由 `vite.config.ts` 的 `bake-public-config-for-ssr` 烘焙进 SSR 包，**改完必须重新构建一次**，否则线上跑的还是旧值。构建日志的 `[bake-probe]` 一行列出已烘焙与缺失的名单，以及永不烘焙的运行时变量清单。
+
+| 变量 | 必填 | 用途与注意 |
+| --- | --- | --- |
 | `BETTER_AUTH_URL` | 是 | 完整地址，带 `https://`，**不带尾斜杠**，如 `https://blog.example.com` |
 | `DOMAIN` | 是 | 站点域名，不带协议，用于 cookie 与 canonical |
 | `GITHUB_CLIENT_ID` | 是 | 见 3.4 |
-| `GITHUB_CLIENT_SECRET` | 是 | 见 3.4 |
 | `VITE_UMAMI_WEBSITE_ID` | 否 | 前端埋点开关。不填则页面里没有统计脚本 |
 | `UMAMI_SRC` | 否 | umami 站点根地址；`/stats.js` 与 `/api/send` 靠它反代 |
 | `UMAMI_WEBSITE_ID` | 否 | 服务端查文章热度用，值同上 |
-| `UMAMI_API_KEY` | 否 | Umami Cloud 和 3.4.0 及以上的自托管 umami 都用它（自托管的在 umami 的 Settings → API keys 中创建） |
-| `UMAMI_USERNAME` / `UMAMI_PASSWORD` | 否 | 3.4.0 之前的自托管 umami 用账号密码换 token；不要和 `UMAMI_API_KEY` 同时配 |
-| `TURNSTILE_SECRET_KEY` / `VITE_TURNSTILE_SITE_KEY` | 否 | 评论等人机验证，两个要一起配；都不填则静默放行 |
+| `UMAMI_API_KEY` | 否 | **[运行时，见（A）]** Umami Cloud 和 3.4.0 及以上的自托管 umami 都用它（自托管的在 umami 的 Settings → API keys 中创建） |
+| `UMAMI_USERNAME` / `UMAMI_PASSWORD` | 否 | **[运行时，见（A）]** 3.4.0 之前的自托管 umami 用账号密码换 token；不要和 `UMAMI_API_KEY` 同时配 |
+| `TURNSTILE_SECRET_KEY` / `VITE_TURNSTILE_SITE_KEY` | 否 | `TURNSTILE_SECRET_KEY` 是**[运行时，见（A）]**；`VITE_TURNSTILE_SITE_KEY` 是前端站点密钥，构建期注入。两个要一起配；都不填则静默放行 |
 | `PG_POOL_MAX` | 否 | 连接池上限，默认 5。实例多时别调高 |
 | `PG_POOL_MIN` | 否 | 保活的空闲连接数，默认 2，夹在 `PG_POOL_MAX` 以内，填 `0` 即不保活。**数据库与云函数不同地域时值得留着**：一条新连接要多付三个往返（TCP、PostgreSQL 启动、认证）才轮到第一条语句，而这段等待照样计入 GB-s |
 | `UPDATE_CHECK_REPO` | 否 | `owner/repo`，后台维护页据此比对 release；不填即关闭更新检查 |
@@ -191,15 +197,15 @@ EdgeOne 的构建产物不留在仓库里（`.edgeone/`、`dist/` 都被忽略�
 | 症状 | 大概率原因 | 处理 |
 | --- | --- | --- |
 | 全站 500，日志里有 `Class extends value #<Object> is not a constructor` | `handler.js` 没打 pg-pool 补丁 | 确认构建命令是 `bun run build`（含补丁），看构建日志里有没有 `[eo-env-patch]` 两行 |
-| 全站 500，日志里是 `Invalid environment variables` | 烘焙漏了变量（常见于 `BETTER_AUTH_SECRET`、`DOMAIN`） | 对照 `.env.example` 与 README 变量表补齐；构建日志的 `[bake-probe]` 一行列出了 present/missing 名单，补齐后重新构建 |
-| 全站 500，日志里是 `DATABASE_URL is not set` | 构建环境变量没配 `DATABASE_URL` | 控制台补上后重新构建；本仓库不再内置任何兜底连接串 |
+| 全站 500，日志里是 `Invalid environment variables` | 运行时变量漏了（常见于 `BETTER_AUTH_SECRET`、`DOMAIN`） | 对照 `.env.example` 补齐 EdgeOne 控制台的**环境变量**（密钥）与**构建环境变量**（公开配置）；构建日志的 `[bake-probe]` 一行列出了已烘焙与缺失的名单，以及永不烘焙的运行时变量清单 |
+| 全站 500，日志里是 `DATABASE_URL is not set` | 控制台的环境变量没配 `DATABASE_URL` | 控制台的环境变量里补上后重新部署；本仓库不再内置任何兜底连接串 |
 | 页面能开但没数据 | `DATABASE_URL` 指错库、或连到了没建表的库 | 本地用同一条串跑 `bun run db:push` 复查；函数日志里有 PG 连接错误详情 |
 | 登录后回到首页但仍是未登录 | `BETTER_AUTH_URL` 带尾斜杠、或与 `DOMAIN` 不一致 | 两者改成同一域名，重新构建；浏览器清 cookie 再试 |
 | GitHub 回调报 `redirect_uri_mismatch` | 回调地址与实际域名不符 | OAuth App 里改成 `https://<域名>/api/auth/callback/github` |
 | `https://<域名>/stats.js` 404 | `UMAMI_SRC` 没进构建 | 填好后重新构建；构建日志 `[bake-probe]` 的 present 里应有它 |
 | 搜索报「搜索功能暂不可用」 | 进程内索引读库失败 | 看函数日志的 SQL 报错；搜索走的是 `src/features/search/engine.ts`，不是 PG 全文检索 |
 | 上传图片失败 | Blob 命名空间问题 | 线上靠平台鉴权，本地才需要 `EO_BLOB_PROJECT_ID` / `EO_BLOB_TOKEN` |
-| 改了文章要等一会才生效 | 页面缓存 60 秒自然过期，EdgeOne 没有 Cache-Tag 清除 | 等 TTL，或按路线图做「缓存主动失效」 |
+| 改了文章要等一会才生效 | 公开页边缘缓存 `s-maxage=900`（15 分钟），且 EdgeOne 的主动清除目前是尽力而为：没有 Workers 的 `purgeCache` 可调，`CreatePurgeTask` 也还没接进来，清除失败只会在函数日志里记一条错误 | 等 TTL（最长 15 分钟），或在 EdgeOne 控制台里对该文章 URL 手动清缓存；想彻底解决就按 PATCH.md 接 `CreatePurgeTask` |
 | 域名访问报错说解析不是平台节点 | 用了第三方优选 IP | 改回平台给的 CNAME |
 
 看日志：EdgeOne 控制台 → 项目 → 函数日志（`ssr-node`）。应用层错误一般带 `JSON.stringify({message, error})` 的结构。

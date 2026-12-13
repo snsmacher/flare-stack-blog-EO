@@ -327,29 +327,30 @@ describe("purgeOptionsFor", () => {
 });
 
 describe("CACHE_CONTROL", () => {
-  it("lets the edge cache public HTML for an hour and serve it stale for a day", () => {
+  it("lets the edge cache public HTML for fifteen minutes and serve it stale for an hour", () => {
     // EdgeOne does not read CDN-Cache-Control, so the edge lifetime has to be
     // in Cache-Control itself: s-maxage for the edge, max-age=0 for the browser
     // so a reader always revalidates.
     //
-    // An hour rather than a minute: a blog's visits are sparse enough that a
-    // one-minute window expired between almost every pair of them, so the edge
-    // revalidated on nearly every request and every miss paid for a cloud
-    // function run. A publish still appears on its own.
+    // Fifteen minutes rather than an hour: the edge purge is best-effort on
+    // EdgeOne (no Workers RPC, CreatePurgeTask not wired up yet), so the TTL
+    // is the only bound on how stale a publish can look. Fifteen minutes
+    // still avoids the one-minute window that revalidated on nearly every
+    // sparse visit and paid for a cloud function run on every miss.
     expect(CACHE_CONTROL.html["Cache-Control"]).toBe(
-      "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+      "public, max-age=0, s-maxage=900, stale-while-revalidate=3600",
     );
   });
 
   it("still carries the Cloudflare edge values alongside", () => {
     expect(CACHE_CONTROL.html["CDN-Cache-Control"]).toBe(
-      "public, max-age=3600, stale-while-revalidate=86400",
+      "public, max-age=900, stale-while-revalidate=3600",
     );
   });
 
-  it("keeps media on the one-hour edge lifetime", () => {
+  it("keeps media on the fifteen-minute edge lifetime", () => {
     expect(CACHE_CONTROL.public["CDN-Cache-Control"]).toBe(
-      "public, max-age=3600, stale-while-revalidate=86400",
+      "public, max-age=900, stale-while-revalidate=3600",
     );
   });
 });

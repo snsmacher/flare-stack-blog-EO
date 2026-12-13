@@ -23,6 +23,26 @@ const MAX_BUCKETS = 20_000;
 const SWEEP_INTERVAL_MS = 5 * 60_000;
 let lastSweepAt = 0;
 
+/**
+ * Evict the least-recently-used buckets until the map is back under `limit`.
+ * `Map` keeps insertion order, and `checkLimit` moves a bucket to the end on
+ * every hit, so the first keys are the ones nobody has touched for longest.
+ * Exported for tests; generic over the value type so any bucket map fits.
+ */
+export function evictOldestBuckets<K, V>(
+  buckets: Map<K, V>,
+  limit: number,
+): number {
+  let evicted = 0;
+  while (buckets.size > limit) {
+    const oldest = buckets.keys().next();
+    if (oldest.done) break;
+    buckets.delete(oldest.value);
+    evicted++;
+  }
+  return evicted;
+}
+
 function sweep(now: number) {
   const due =
     buckets.size >= SWEEP_THRESHOLD || now - lastSweepAt >= SWEEP_INTERVAL_MS;
@@ -32,9 +52,12 @@ function sweep(now: number) {
     if (now - bucket.lastRefill > STALE_AFTER_MS) buckets.delete(key);
   }
   // Sweeping by age bounds nothing on its own: a burst inside the stale window
-  // never ages out. Throttling is best-effort, so dropping the map under a
-  // flood costs accuracy, not correctness — keeping it costs the container.
-  if (buckets.size > MAX_BUCKETS) buckets.clear();
+  // never ages out. The old code dropped the WHOLE map here (`buckets.clear()`),
+  // which handed every attacker a reset button — flood the table to 20,000
+  // distinct keys and every rate limit in the app, including the 5/hour
+  // Sign-in Code limit, silently stopped working. Evicting only the oldest
+  // buckets bounds memory without giving anyone a global reset.
+  evictOldestBuckets(buckets, MAX_BUCKETS);
 }
 
 function checkLimit(
@@ -76,6 +99,10 @@ function checkLimit(
 
   state.tokens = currentTokens - cost;
   state.lastRefill = now;
+  // Move the bucket to the end so eviction (see `evictOldestBuckets`) drops
+  // the least-recently-used buckets first, not the oldest-created ones.
+  buckets.delete(name);
+  buckets.set(name, state);
   return { allowed: true, remaining: Math.floor(state.tokens), retryAfterMs: 0 };
 }
 

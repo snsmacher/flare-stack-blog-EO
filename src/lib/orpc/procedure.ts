@@ -143,6 +143,12 @@ export function isBrowserSessionOnly(procedure: AnyContractProcedure) {
 // caps what one network can do through many accounts.
 const IP_BACKSTOP: RateLimitOptions = { capacity: 30, interval: "1m" };
 
+// No IP could be read (no EO-Connecting-IP / cf-connecting-ip /
+// X-Forwarded-For): every such client shares one "unknown" bucket, so it
+// gets a much smaller allowance than a real IP. On EdgeOne the edge header
+// should always be present, so "unknown" is rare and suspicious by itself.
+const UNKNOWN_IP_LIMIT: RateLimitOptions = { capacity: 5, interval: "1m" };
+
 export function withRateLimit(options: RateLimitOptions & { key?: string }) {
   return os
     .$context<ApiContext>()
@@ -151,13 +157,23 @@ export function withRateLimit(options: RateLimitOptions & { key?: string }) {
       const session = await readSession(context);
       const scope = options.key || "default";
       const ip = rateLimitKeyFromIp(clientIpFromHeaders(context.headers));
+      const ipIsUnknown = ip === "unknown";
+      // An "unknown" bucket is shared by every client without a readable IP,
+      // so it must not get the full per-IP allowance of the operation.
+      const ipLimit: RateLimitOptions = ipIsUnknown
+        ? {
+            capacity: Math.min(options.capacity, UNKNOWN_IP_LIMIT.capacity),
+            interval: options.interval,
+          }
+        : options;
+      const backstopLimit = ipIsUnknown ? UNKNOWN_IP_LIMIT : IP_BACKSTOP;
 
       const buckets = session
         ? [
             { name: `user:${session.user.id}:${scope}`, limit: options },
-            { name: `${ip}:${scope}:backstop`, limit: IP_BACKSTOP },
+            { name: `${ip}:${scope}:backstop`, limit: backstopLimit },
           ]
-        : [{ name: `${ip}:${scope}`, limit: options }];
+        : [{ name: `${ip}:${scope}`, limit: ipLimit }];
 
       for (const bucket of buckets) {
         const rateLimiter = await getRateLimiter(bucket.name);
