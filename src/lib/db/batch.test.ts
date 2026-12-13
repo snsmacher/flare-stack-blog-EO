@@ -102,7 +102,39 @@ describe("runBatch", () => {
   });
 
   it("refuses the same builder in two concurrent batches instead of corrupting a transaction", async () => {
-    const { client, statements } = stubClient(() => [["tok-1"]]);
+    // Deterministic overlap: park the first batch inside its statement, so the
+    // second batch is guaranteed to try reusing the builder while it is still
+    // held. Relying on Promise.allSettled alone made this flaky — when the
+    // first batch finished its statement before the second one started, the
+    // guard had nothing to catch and both batches succeeded.
+    const statements: string[] = [];
+    let openGate!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    let onStatementStart!: () => void;
+    const statementStarted = new Promise<void>((resolve) => {
+      onStatementStart = resolve;
+    });
+    let parked = false;
+
+    const client = {
+      async query(input: unknown) {
+        const sql =
+          typeof input === "string"
+            ? input
+            : String((input as { text?: string } | null)?.text ?? "");
+        statements.push(sql);
+        if (!/^(begin|commit|rollback)$/i.test(sql) && !parked) {
+          parked = true;
+          onStatementStart();
+          await gate;
+        }
+        return { rows: [["tok-1"]] };
+      },
+      release: vi.fn(),
+    };
+
     const db = drizzle({} as never, { schema: {} });
     const update = db
       .update(PostsTable)
@@ -111,23 +143,19 @@ describe("runBatch", () => {
       .returning({ saveToken: PostsTable.saveToken });
 
     const pool = stubPool(client);
-    const results = await Promise.allSettled([
-      runBatch(pool, [update]),
-      runBatch(pool, [update]),
-    ]);
+    const first = runBatch(pool, [update]);
+    // Wait until the first batch is actually inside its statement: the builder
+    // is held from that point on.
+    await statementStarted;
 
-    // Exactly one batch wins the builder; the other is refused outright and
-    // rolls back, instead of both batches sharing one session slot and
-    // running statements on each other's connection.
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const rejected = results.filter((r) => r.status === "rejected");
-    expect(rejected).toHaveLength(1);
-    // `reason` is an Error, not a string — String() keeps the message match
-    // working without widening the assertion to the whole object.
-    expect(String((rejected[0] as PromiseRejectedResult).reason)).toMatch(
+    await expect(runBatch(pool, [update])).rejects.toThrow(
       /already running in another batch/,
     );
+
+    openGate();
+    await expect(first).resolves.toHaveLength(1);
     expect(statements).toContain("rollback");
+    expect(statements).toContain("commit");
   });
 
   it("refuses an over-long batch before taking a connection", async () => {

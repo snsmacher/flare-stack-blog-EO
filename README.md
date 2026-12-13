@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./public/fsbeo-wordmark-dark.svg">
+  <img src="./public/fsbeo-wordmark.svg" alt="FSB-EO" width="246" height="84">
+</picture>
+
 # Flare-Stack-Blog-EO
 
 [Flare Stack Blog](https://github.com/du2333/flare-stack-blog) 的 **EdgeOne 运行时版本**<br>
