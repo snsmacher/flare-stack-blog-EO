@@ -4,6 +4,17 @@
 
 版本号语义化：`MAJOR` 表示数据层或运行时换了（需要迁移/重新配置），`MINOR` 表示加功能，`PATCH` 表示修 bug 与内部整理。
 
+## [1.5.2] - 2026-12-13
+
+### 修复
+
+- **`stale-while-revalidate` 从 1 小时缩到 1 分钟**：1.5.0 把公开页 TTL 缩到 15 分钟，但 SWR 仍是 3600 秒，两者叠加后「改完文章多久可见」的最坏情况是 15 分钟 + 1 小时。生产实测印证了这一点——2026-12-13 请求首页拿到 `Age: 1075`、`EO-Cache-Status: Cache Hit`，也就是 TTL 过期 175 秒后仍在供给旧 HTML。缩到 60 秒后最坏情况变成「TTL + 一次回源」，代价只是过期后第一次访问要等回源而不是秒回
+
+### 说明
+
+- 顺带确认了 EdgeOne Makers 上**没有可用的边缘清除通道**：`teo.CreatePurgeTask` 对 Makers 域名返回 `InvalidParameter.DomainNotFound`，因为博客域名 CNAME 到 `pages.dnsoe5.com`（Makers 边缘），不在 EdgeOne CDN 的站点库里。控制台「清除缓存」页面能选中站点是 UI 串了产品线，提交时后端必然拒绝。所以 TTL + 短 SWR 是当前唯一可行策略
+- `constants.ts` 的注释同步更新，写清这两个数字是怎么定下来的
+
 ## [1.5.1] - 2026-12-13
 
 ### 修复

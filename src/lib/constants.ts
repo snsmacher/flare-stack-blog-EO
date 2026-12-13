@@ -21,18 +21,27 @@ export const SEARCH_TEXT_MAX_LENGTH = 200;
  * served immediately while the edge refreshes it behind the reader's back, so
  * the first view after expiry is still fast.
  *
+ * The SWR window is short (60s) on purpose. With no working purge channel,
+ * every second of SWR is a second a published edit can stay invisible. A
+ * production check on 2026-12-13 measured `Age: 1075` with
+ * `EO-Cache-Status: Cache Hit` — 15 minutes of TTL plus nearly 3 more minutes
+ * of stale HTML still being served. Sixty seconds caps the worst case at
+ * "TTL + one revalidation"; the only price is that the first view after
+ * expiry waits for the origin instead of getting the old copy instantly.
+ *
  * The 15-minute window (was 1 hour) is deliberate: the edge purge is
- * currently best-effort on EdgeOne — `purgeWorkersCache` has no Workers RPC
- * to call through, and `CreatePurgeTask` is not wired up yet — so the TTL is
- * the only thing that bounds how stale a published page can look. Fifteen
- * minutes keeps a publish visible reasonably fast without going back to the
- * 60-second window that revalidated on nearly every sparse visit. Once a
- * real purge integration lands, the window can go back up; see PATCH.md.
+ * confirmed unavailable on EdgeOne Makers — `purgeWorkersCache` has no
+ * Workers RPC to call through, and `CreatePurgeTask` rejects Makers domains
+ * with `InvalidParameter.DomainNotFound` (the domain CNAMEs to
+ * `pages.dnsoe5.com`, which is the Makers edge, not an EdgeOne CDN zone) — so
+ * the TTL is the only thing that bounds how stale a published page can look.
+ * Fifteen minutes keeps a publish visible reasonably fast without going back
+ * to the 60-second window that revalidated on nearly every sparse visit.
  */
 export const CACHE_CONTROL = {
   public: {
-    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=3600",
-    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
+    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=60",
+    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=60",
   },
   // Public HTML and site documents. A published edit has to show up on its
   // own, so the window is the price of immediacy — and at 60s the edge was
@@ -41,8 +50,8 @@ export const CACHE_CONTROL = {
   // still cuts cloud-function invocations sharply versus a minute, and with
   // no working edge purge it is the bound on how stale a publish can look.
   html: {
-    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=3600",
-    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=3600",
+    "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=60",
+    "CDN-Cache-Control": "public, max-age=900, stale-while-revalidate=60",
   },
   swr: {
     "Cache-Control": "public, max-age=0, s-maxage=1, stale-while-revalidate=604800",
