@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { keepUpdatedAt } from "@/features/comments/data/comments.data";
+import { momentStartsWithVideo } from "@/features/moments/data/moments.data";
 import { unpublishedChangesSql } from "@/features/posts/data/helper";
 import {
   CommentsTable,
@@ -175,11 +176,6 @@ export async function listUnrepliedComments(
     .select({
       id: CommentsTable.id,
       postId: CommentsTable.postId,
-      momentId: CommentsTable.momentId,
-      momentText: MomentsTable.text,
-      momentHasVideo: sql<boolean>`${MomentsTable.video} IS NOT NULL`.mapWith(
-        Boolean,
-      ),
       rootId: CommentsTable.rootId,
       content: CommentsTable.content,
       createdAt: CommentsTable.createdAt,
@@ -189,6 +185,9 @@ export async function listUnrepliedComments(
       userMutedAt: UserTable.mutedAt,
       postTitle: publicPostTitle,
       postSlug: PostsTable.publicSlug,
+      momentId: CommentsTable.momentId,
+      momentText: MomentsTable.text,
+      momentStartsWithVideo,
     })
     .from(CommentsTable)
     .leftJoin(PostsTable, eq(CommentsTable.postId, PostsTable.id))

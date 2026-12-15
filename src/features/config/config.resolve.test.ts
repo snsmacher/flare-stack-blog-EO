@@ -117,6 +117,32 @@ describe("resolveSiteConfig navLinks", () => {
   });
 });
 
+describe("resolveSiteConfig footerNotes", () => {
+  const COPYRIGHT = [{ text: "© {year} {author}" }];
+
+  it("reads a stored Site Config without Footer Notes as the copyright note", () => {
+    expect(
+      resolveSiteConfig({ site: { title: "Saved", author: "Ada" } })
+        .footerNotes,
+    ).toEqual(COPYRIGHT);
+  });
+
+  it("keeps a stored empty list empty", () => {
+    expect(
+      resolveSiteConfig({ site: { footerNotes: [] } }).footerNotes,
+    ).toEqual([]);
+  });
+
+  it("replaces a stored list it cannot read with the copyright note, whole", () => {
+    const six = Array.from({ length: 6 }, (_, index) => ({
+      text: `Note ${index}`,
+    }));
+    expect(
+      resolveSiteConfig({ site: { footerNotes: six } }).footerNotes,
+    ).toEqual(COPYRIGHT);
+  });
+});
+
 type StoredConfig = Parameters<typeof resolveSiteConfig>[0];
 
 describe("resolveSiteConfig personalization shared by all Themes", () => {
@@ -259,8 +285,6 @@ describe("resolveSiteConfig icons", () => {
 
   it("uses the default icons when none is uploaded", () => {
     expect(resolveSiteConfig({}).icons).toEqual({
-      // 默认声明出厂 SVG /favicon.svg（文件随站点发布，浏览器优先 SVG），
-      // 位图作多尺寸后备。
       faviconSvg: "/favicon.svg",
       favicon96: "/favicon-96x96.png",
       appleTouchIcon: "/apple-touch-icon.png",

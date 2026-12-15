@@ -277,7 +277,7 @@
               "method": "GET",
               "path": "/admin/posts/{postId}/revisions/{revisionId}",
               "summary": "Get a post revision",
-              "description": "Answers 404 POST_REVISION_NOT_FOUND when the post has no such revision. The snapshot's body comes back as snapshotJson.contentJson, or as snapshotJson.contentMarkdown instead when contentFormat=markdown.",
+              "description": "Answers 404 POST_REVISION_NOT_FOUND when the post has no such revision. The snapshot's body comes back as snapshotJson.contentJson, or as snapshotJson.contentMarkdown instead when contentFormat=markdown. cover is the revision's cover with its address, as the post read returns it, or null when it has none or its Media no longer exists.",
               "tags": ["Admin Posts"]
             }
           }
@@ -373,7 +373,7 @@
             "method": "GET",
             "path": "/admin/moments/{id}",
             "summary": "Get a moment to edit",
-            "description": "Returns the Moment with its saveToken, or answers 404 MOMENT_NOT_FOUND. The Moment comes back as readers see it, each image with its address and size, together with its saveToken. saveToken identifies this read: state it when saving. Images are written back as /images/{key}.",
+            "description": "Returns the Moment with its saveToken, or answers 404 MOMENT_NOT_FOUND. The Moment comes back as readers see it, its attachments in order, each image with its address and size, together with its saveToken. saveToken identifies this read: state it when saving. To write the list back, an image is { type: \"image\", url } with the url it answers; a Bilibili or YouTube video is { type: \"video\", url } with its page, https://www.bilibili.com/video/{videoId}/ or https://www.youtube.com/watch?v={videoId} (p={page} and t={start} kept when set), and keeps its title, cover and length; a Direct Video is { type: \"video\", src, poster: cover, title, page: pageUrl, duration }.",
             "tags": ["Admin Moments"]
           }
         }
@@ -386,7 +386,7 @@
             "method": "POST",
             "path": "/admin/moments",
             "summary": "Post a moment",
-            "description": "Posts a Moment, public at once: text, with either up to 50 images or one video, never both and never nothing (400 MOMENT_EMPTY). The Moment comes back as readers see it, each image with its address and size, together with its saveToken. postedAt is now, and edits never change it. A refused Moment writes nothing.",
+            "description": "Posts a Moment, public at once: text and up to 50 attachments, images and up to 9 videos in any order, but never nothing (400 MOMENT_EMPTY). The Moment comes back as readers see it, its attachments in order, each image with its address and size, together with its saveToken. postedAt is now, and edits never change it. A refused Moment writes nothing.",
             "tags": ["Admin Moments"]
           }
         }
@@ -399,7 +399,7 @@
             "method": "PATCH",
             "path": "/admin/moments/{id}",
             "summary": "Edit a moment",
-            "description": "Writes only the fields in data, at least one (an empty data answers 400), public at once; the Moment keeps its postedAt and no history of it is kept. The result is held to the rules a new Moment is: images or a video, not both, and not nothing. The Moment comes back as readers see it, each image with its address and size, together with its saveToken. A save that leaves every stated field as it is writes nothing and answers the current saveToken. Media the Moment shows cannot be deleted, so a Moment saved at the same time as its image is deleted ends with one of them refused. With saveToken, the write happens only if the Moment was not saved since that token was read; otherwise it answers 409 EDIT_CONFLICT, writes nothing, and data.saveToken is the current token.",
+            "description": "Writes only the fields in data, at least one (an empty data answers 400), public at once; the Moment keeps its postedAt and no history of it is kept. The result is held to the rules a new Moment is, and may not be left with nothing. attachments replaces the whole list, so to add, remove or move one, send the full list as it should be; left out, the list stays. A Bilibili or YouTube video the Moment already has keeps its title, cover and length without a new lookup. The Moment comes back as readers see it, its attachments in order, each image with its address and size, together with its saveToken. A save that leaves every stated field as it is writes nothing and answers the current saveToken. Media the Moment shows cannot be deleted, so a Moment saved at the same time as its image is deleted ends with one of them refused. With saveToken, the write happens only if the Moment was not saved since that token was read; otherwise it answers 409 EDIT_CONFLICT, writes nothing, and data.saveToken is the current token.",
             "tags": ["Admin Moments"]
           }
         }
@@ -804,7 +804,7 @@
           "method": "GET",
           "path": "/admin/media",
           "summary": "List media",
-          "description": "Lists the media library, newest first unless sort says otherwise (oldest first, or the largest file first), a page at a time (20 by default). search matches file names. unusedOnly keeps the images nothing uses, the ones DELETE /admin/media/unused would delete. postCount counts the posts that use each image in the draft or the published version; revisionOnlyPostCount counts the posts that use it only in a Post Revision; momentCount counts the Moments that show it. An image is unreferenced when all three are 0.",
+          "description": "Lists the media library, newest first unless sort says otherwise (oldest first, or the largest file first), a page at a time (20 by default). search matches file names. unusedOnly keeps the images nothing uses, the ones DELETE /admin/media/unused would delete. postCount counts the posts that use each image in the draft or the published version; revisionOnlyPostCount counts the posts that use it only in a Post Revision; momentCount counts the Moments that show it. An image is unreferenced when all three are 0. revisionCount counts the Post Revisions that use it, across all posts.",
           "tags": ["Admin Media"]
         }
       }
@@ -869,7 +869,7 @@
           "method": "POST",
           "path": "/admin/media/linked-keys",
           "summary": "Resolve which media keys are linked",
-          "description": "Returns the given keys that a post uses, in its draft, its published version or a Post Revision, or that a Moment shows. Media with such a key cannot be deleted.",
+          "description": "Returns the given keys that a post uses, in its draft, its published version or a Post Revision, or that a Moment shows. Media with such a key cannot be deleted, except an image only Post Revisions use, which DELETE /admin/media/{key} with withRevisions deletes together with those revisions.",
           "tags": ["Admin Media"]
         }
       }
@@ -895,7 +895,7 @@
           "method": "DELETE",
           "path": "/admin/media/{key}",
           "summary": "Delete media",
-          "description": "Deletes one image. Answers 404 MEDIA_NOT_FOUND when no Media has the key, and 409 MEDIA_IN_USE while a post uses it (draft, published version or Post Revision), a Moment shows it or an Admin has it as an avatar; GET /admin/media/{key}/posts lists the posts and GET /admin/media/{key}/moments lists the Moments. The check and the delete are one step: a post or Moment saved with the image at the same moment either makes the delete answer 409 MEDIA_IN_USE or is itself refused, so none is left showing a deleted image. Cannot be undone.",
+          "description": "Deletes one image. Answers 404 MEDIA_NOT_FOUND when no Media has the key, and 409 MEDIA_IN_USE while a post uses it (draft, published version or Post Revision), a Moment shows it or an Admin has it as an avatar; GET /admin/media/{key}/posts lists the posts and GET /admin/media/{key}/moments lists the Moments. An image only Post Revisions use (revisionOnlyPostCount above 0, postCount and momentCount 0) is deleted with a JSON body {\"withRevisions\": true}: the Post Revisions that use it are deleted with it (revisionCount of them, across revisionOnlyPostCount posts), and those posts' other revisions, drafts and published versions stay; deletedRevisionCount in the response says how many revisions went. withRevisions never deletes an image a draft, a published version, a cover, a Moment or an Admin's avatar uses: that answers 409 MEDIA_IN_USE and deletes no revision. The check and the delete are one step: a post or Moment saved with the image at the same moment either makes the delete answer 409 MEDIA_IN_USE or is itself refused, so none is left showing a deleted image. Cannot be undone.",
           "tags": ["Admin Media"]
         }
       }
@@ -1000,7 +1000,7 @@
           "method": "GET",
           "path": "/site/config",
           "summary": "Get public site config",
-          "description": "Returns the resolved Site Config: identity, social and navigation links, icons, the personalization every Theme honours (bannerImage, bannerFocus, avatar, primaryHue, brandMark, tagline) and the selected Theme with its options. A saved Theme id this version does not offer is returned as the default Theme. theme.fuwari is a deprecated copy of bannerImage, avatar and primaryHue kept for older versions.",
+          "description": "Returns the resolved Site Config: identity, social and navigation links, the Footer Notes, icons, the personalization every Theme honours (bannerImage, bannerFocus, avatar, primaryHue, brandMark, tagline) and the selected Theme with its options. A saved Theme id this version does not offer is returned as the default Theme. theme.fuwari is a deprecated copy of bannerImage, avatar and primaryHue kept for older versions.",
           "tags": ["Site"]
         }
       }
@@ -1039,7 +1039,7 @@
             "method": "PATCH",
             "path": "/admin/config",
             "summary": "Update system config",
-            "description": "Replaces only the named section and preserves the other section. Read GET /admin/config first and submit the selected section revision; unversioned legacy writes are rejected. A site update replaces the whole Site Config: omitted fields, including theme.id, the Theme options and the shared bannerImage, bannerFocus, avatar, primaryHue, brandMark and tagline, return to their defaults, so normally submit the complete returned config.site. Notification updates include email, rules and explicit keep/replace/clear secret actions. Same-section conflicts return 409; refetch and reconcile the draft rather than blindly retrying.",
+            "description": "Replaces only the named section and preserves the other section. Read GET /admin/config first and submit the selected section revision; unversioned legacy writes are rejected. A site update replaces the whole Site Config: omitted fields, including theme.id, the Theme options and the shared bannerImage, bannerFocus, avatar, primaryHue, brandMark and tagline, return to their defaults (omitted footerNotes return to the single copyright note), so normally submit the complete returned config.site. Notification updates include email, rules and explicit keep/replace/clear secret actions. Same-section conflicts return 409; refetch and reconcile the draft rather than blindly retrying.",
             "tags": ["Admin Config"]
           }
         }
