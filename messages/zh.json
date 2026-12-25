@@ -1091,7 +1091,8 @@
   "media_in_use_posts": "无法删除：该图片被 {posts} 篇文章引用",
   "media_in_use_moments": "无法删除：该图片被 {moments} 条动态引用",
   "media_in_use_posts_moments": "无法删除：该图片被 {posts} 篇文章和 {moments} 条动态引用",
-  "media_validation_file_too_large": "文件大小不能超过 10MB",
+  "media_validation_download_too_large": "从链接导入的图片不能超过 10MB",
+  "media_validation_file_too_large": "文件大小不能超过 5MB",
   "media_validation_file_invalid_type": "仅支持上传图片文件",
   "media_upload_fail": [
     {

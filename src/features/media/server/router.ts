@@ -11,6 +11,7 @@ import {
   LinkedMomentSchema,
   LinkedPostSchema,
   MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
   MEDIA_INVALID_DETAILS,
   type MediaInvalidDetail,
   MediaKeyInputSchema,
@@ -76,7 +77,7 @@ function mediaInvalid(
 
 const imageFile = z
   .file()
-  .max(MAX_FILE_SIZE)
+  .max(MAX_UPLOAD_SIZE)
   .mime([...ACCEPTED_IMAGE_TYPES]);
 
 // The file reaches the procedure only as a multipart part; the generator also
@@ -96,7 +97,7 @@ const multipartImageBody = oo.spec(
               image: {
                 type: "string",
                 format: "binary",
-                description: `The image file, at most ${MAX_FILE_SIZE / 1024 / 1024} MB, sent as a multipart part with its content type: ${ACCEPTED_IMAGE_TYPES.join(", ")}. An image whose bytes are another accepted type than the one declared is stored as the type its bytes are; bytes that are no accepted image answer 400 MEDIA_INVALID.`,
+                description: `The image file, at most ${MAX_UPLOAD_SIZE / 1024 / 1024} MB, sent as a multipart part with its content type: ${ACCEPTED_IMAGE_TYPES.join(", ")}. An image whose bytes are another accepted type than the one declared is stored as the type its bytes are; bytes that are no accepted image answer 400 MEDIA_INVALID.`,
               },
             },
             required: ["image"],

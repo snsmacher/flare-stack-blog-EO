@@ -1,6 +1,7 @@
 import { m } from "@/paraglide/messages";
 
-export const SITE_ASSET_MAX_FILE_SIZE_MB = 8;
+// Sent in a request body, which an EdgeOne cloud function caps at 6 MB.
+export const SITE_ASSET_MAX_FILE_SIZE_MB = 5;
 export const SITE_ASSET_MAX_FILE_SIZE =
   SITE_ASSET_MAX_FILE_SIZE_MB * 1024 * 1024;
 

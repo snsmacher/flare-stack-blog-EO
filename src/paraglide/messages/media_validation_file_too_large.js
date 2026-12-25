@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Media_Validation_File_Too_LargeInputs */
 
 const zh_media_validation_file_too_large = /** @type {(inputs: Media_Validation_File_Too_LargeInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`文件大小不能超过 10MB`)
+	return /** @type {LocalizedString} */ (`文件大小不能超过 5MB`)
 };
 
 const en_media_validation_file_too_large = /** @type {(inputs: Media_Validation_File_Too_LargeInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`File size must be less than 10MB`)
+	return /** @type {LocalizedString} */ (`File size must be less than 5MB`)
 };
 
 /**
 * | output |
 * | --- |
-* | "File size must be less than 10MB" |
+* | "File size must be less than 5MB" |
 *
 * @param {Media_Validation_File_Too_LargeInputs} inputs
 * @param {{ locale?: "zh" | "en" }} options

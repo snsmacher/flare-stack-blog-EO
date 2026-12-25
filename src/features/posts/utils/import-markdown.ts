@@ -1,7 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
   type MediaInvalidDetail,
 } from "@/features/media/media.schema";
 import {
@@ -14,6 +14,8 @@ import { isPostTitleFormat, POST_TITLE_MAX_LENGTH } from "./post-fields";
 import { isPostMarkdownImage, videoOfLine } from "./post-markdown";
 
 type ImageSource = File | string;
+
+const UPLOAD_CONCURRENCY = 3;
 
 /** Why a file is refused before it is sent. */
 export type ImageProblem = Extract<
@@ -141,7 +143,7 @@ function withoutFolder(file: File) {
 function imageProblem(image: File): ImageProblem | undefined {
   if (!ACCEPTED_IMAGE_TYPES.includes(image.type)) return "TYPE_MISMATCH";
   if (!image.size) return "EMPTY";
-  return image.size > MAX_FILE_SIZE ? "TOO_LARGE" : undefined;
+  return image.size > MAX_UPLOAD_SIZE ? "TOO_LARGE" : undefined;
 }
 
 export async function importMarkdown(
@@ -214,22 +216,40 @@ export async function importMarkdown(
     group.push(node);
     pending.set(source, group);
   }
-  const unsavedImages: Array<UnsavedImage> = [];
-  for (const [source, nodes] of pending) {
-    try {
-      const { url } = await upload(
-        typeof source === "string" ? source : withoutFolder(source),
-      );
-      for (const node of nodes) node.attrs = { ...node.attrs, src: url };
-    } catch (cause) {
-      const src: string = nodes[0].attrs?.src;
-      // Only a remote image still has an address to show it from.
-      if (typeof source !== "string") {
-        return err({ reason: "IMAGE_UPLOAD_FAILED", src, cause });
+  const queue = [...pending];
+  const unsaved: Array<UnsavedImage | undefined> = [];
+  let failure: ImportMarkdownError | undefined;
+  let next = 0;
+  // A few at a time. A local image that fails ends the import: nothing further
+  // is started, and what is already on its way is waited for.
+  const uploadRest = async () => {
+    while (!failure && next < queue.length) {
+      const index = next++;
+      const [source, nodes] = queue[index];
+      try {
+        const { url } = await upload(
+          typeof source === "string" ? source : withoutFolder(source),
+        );
+        for (const node of nodes) node.attrs = { ...node.attrs, src: url };
+      } catch (cause) {
+        const src: string = nodes[0].attrs?.src;
+        // Only a remote image still has an address to show it from.
+        if (typeof source !== "string") {
+          failure ??= { reason: "IMAGE_UPLOAD_FAILED", src, cause };
+          return;
+        }
+        unsaved[index] = { src, cause };
       }
-      unsavedImages.push({ src, cause });
     }
-  }
+  };
+  await Promise.all(
+    Array.from(
+      { length: Math.min(UPLOAD_CONCURRENCY, queue.length) },
+      uploadRest,
+    ),
+  );
+  if (failure) return err(failure);
+  const unsavedImages = unsaved.filter((image) => image !== undefined);
   if (!content.length) content.push({ type: "paragraph" });
   return ok({
     post: { title, contentJson: { type: "doc", content } },

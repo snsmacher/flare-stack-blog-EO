@@ -21,7 +21,7 @@ import { MOTION, useContentMotion, useReducedMotion } from "@/hooks/use-motion";
 import { toast } from "@/lib/toast";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "@/features/media/media.schema";
 import { linkedMomentsQuery, linkedPostsQuery } from "@/features/media/queries";
 import { mediaUsageOf } from "@/features/media/utils/media.utils";
@@ -319,7 +319,7 @@ export function MediaDetail({
               toast.error(m.media_validation_file_invalid_type());
               return;
             }
-            if (file.size > MAX_FILE_SIZE) {
+            if (file.size > MAX_UPLOAD_SIZE) {
               toast.error(m.media_validation_file_too_large());
               return;
             }

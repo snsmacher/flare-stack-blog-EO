@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "@/features/media/media.schema";
 import { mediaInvalidReason } from "@/features/media/utils/media-invalid-reason";
 import { orpc, orpcClient } from "@/lib/orpc";
@@ -54,9 +54,9 @@ export function useMediaUpload() {
       return uploaded;
     }
 
-    const sendable = images.filter((file) => file.size <= MAX_FILE_SIZE);
+    const sendable = images.filter((file) => file.size <= MAX_UPLOAD_SIZE);
     for (const file of images) {
-      if (file.size > MAX_FILE_SIZE)
+      if (file.size > MAX_UPLOAD_SIZE)
         toast.error(m.media_validation_file_too_large());
     }
     for (const file of sendable) onFileState?.(file, "queued");

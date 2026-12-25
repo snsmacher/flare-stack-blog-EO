@@ -14,7 +14,7 @@ import {
 import type { MediaAsset } from "@/features/media/components/media-library/types";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "@/features/media/media.schema";
 import { MomentAvatar } from "@/features/moments/components/moment-avatar";
 import type { MomentImage } from "@/features/moments/schema/moments.schema";
@@ -77,7 +77,7 @@ const COUNT_SHOWN_FROM = 900;
 
 /** Whether the upload takes `file`: an accepted image type, within the size limit. */
 function isUploadable(file: File) {
-  return ACCEPTED_IMAGE_TYPES.includes(file.type) && file.size <= MAX_FILE_SIZE;
+  return ACCEPTED_IMAGE_TYPES.includes(file.type) && file.size <= MAX_UPLOAD_SIZE;
 }
 
 /** The picture the browser can show of a file before it is uploaded. */

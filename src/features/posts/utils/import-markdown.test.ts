@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_FILE_SIZE } from "@/features/media/media.schema";
+import { MAX_UPLOAD_SIZE } from "@/features/media/media.schema";
 import { importMarkdown } from "./import-markdown";
 
 const origin = "https://blog.example";
@@ -93,6 +93,30 @@ describe("Markdown file import", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("uploads at most three images at a time, and starts no more after one fails", async () => {
+    const names = ["a", "b", "c", "d", "e"].map((name) => `${name}.png`);
+    const post = article(names.map((name) => `![](${name})`).join("\n\n"));
+    const settle: Array<(error?: Error) => void> = [];
+    const send = vi.fn(
+      () =>
+        new Promise<{ url: string }>((resolve, reject) => {
+          settle.push((error) =>
+            error ? reject(error) : resolve({ url: "/images/saved.png?v=1" }),
+          );
+        }),
+    );
+    const result = importMarkdown([post, ...names.map(png)], send, origin);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+    settle[1](new Error("no"));
+    settle[0]();
+    settle[2]();
+    expect((await result).error).toMatchObject({
+      reason: "IMAGE_UPLOAD_FAILED",
+      src: "b.png",
+    });
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+
   it("returns no draft when an upload fails, and keeps why", async () => {
     const cause = new Error("upload failed");
     const send = upload().mockRejectedValue(cause);
@@ -129,7 +153,7 @@ describe("Markdown file import", () => {
     ["EMPTY", new File([], "a.png", { type: "image/png" })],
     [
       "TOO_LARGE",
-      new File([new Uint8Array(MAX_FILE_SIZE + 1)], "a.png", {
+      new File([new Uint8Array(MAX_UPLOAD_SIZE + 1)], "a.png", {
         type: "image/png",
       }),
     ],

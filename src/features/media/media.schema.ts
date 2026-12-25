@@ -10,7 +10,13 @@ import { coercedDate } from "@/lib/orpc/dates";
 import type { Equal, Expect } from "@/lib/type-equal";
 import { hasControlCharacter } from "@/lib/unicode-text";
 
+/** The largest image stored, e.g. one downloaded from a link. */
 export const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+/**
+ * The largest image sent in a request body. An EdgeOne cloud function refuses a
+ * body over 6 MB, and the multipart framing needs room too.
+ */
+export const MAX_UPLOAD_SIZE = 5 * 1024 * 1024; // 5MB
 /** Why a file is refused with MEDIA_INVALID. */
 export const MEDIA_INVALID_DETAILS = [
   "TYPE_MISMATCH",

@@ -1134,7 +1134,8 @@
   "media_in_use_posts": "Cannot delete: referenced by {posts} posts",
   "media_in_use_moments": "Cannot delete: referenced by {moments} moments",
   "media_in_use_posts_moments": "Cannot delete: referenced by {posts} posts and {moments} moments",
-  "media_validation_file_too_large": "File size must be less than 10MB",
+  "media_validation_download_too_large": "An image imported from a link must be less than 10MB",
+  "media_validation_file_too_large": "File size must be less than 5MB",
   "media_validation_file_invalid_type": "Only image files are supported",
   "media_upload_fail": [
     {

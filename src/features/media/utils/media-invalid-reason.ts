@@ -8,7 +8,7 @@ const REASONS: Record<MediaInvalidDetail, () => string> = {
   TYPE_MISMATCH: m.media_invalid_type_mismatch,
   TYPE_UNRECOGNIZED: m.media_invalid_type_unrecognized,
   EMPTY: m.media_invalid_empty,
-  TOO_LARGE: m.media_validation_file_too_large,
+  TOO_LARGE: m.media_validation_download_too_large,
   TYPE_CHANGED: m.media_replace_type_changed,
 };
 

@@ -40,7 +40,7 @@ export function createAuthConfig() {
         // deliberate compromise: 600 requests per hour per key. Lower it if
         // a key is ever shared beyond the owner's own tooling. Keys created
         // while rate limiting was disabled keep their stored per-key setting
-        // and may need to be re-created to pick this up — see PATCH.md.
+        // and may need to be re-created to pick this up.
         rateLimit: {
           enabled: true,
           timeWindow: 60 * 60 * 1000,
@@ -55,7 +55,7 @@ export function createAuthConfig() {
           //
           // Existing keys are NOT affected: their stored `expiresAt` stays
           // null. To apply an expiry to a key that already exists, create a
-          // replacement key and revoke the old one — see PATCH.md.
+          // replacement key and revoke the old one.
           defaultExpiresIn: 60 * 60 * 24 * 90,
           disableCustomExpiresTime: false,
         },

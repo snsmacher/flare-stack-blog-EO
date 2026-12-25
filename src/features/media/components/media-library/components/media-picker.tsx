@@ -5,7 +5,7 @@ import { FuwariModal } from "@/components/ui/fuwari-modal";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   ACCEPTED_IMAGE_TYPES,
-  MAX_FILE_SIZE,
+  MAX_UPLOAD_SIZE,
 } from "@/features/media/media.schema";
 import { m } from "@/paraglide/messages";
 import { useMediaPicker, useMediaUpload } from "../hooks";
@@ -74,7 +74,7 @@ export function MediaPicker({
           className="hidden"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []).filter(
-              (file) => file.size <= MAX_FILE_SIZE,
+              (file) => file.size <= MAX_UPLOAD_SIZE,
             );
             if (files.length > 0) void uploadFiles(files);
             event.target.value = "";

@@ -23,7 +23,7 @@ const TAGS_PER_PURGE = 100;
  * without a live EdgeOne account to verify against would ship an untested
  * credential path. Until that integration lands, the edge TTL in
  * `src/lib/constants.ts` (15 minutes) is the only thing that bounds how
- * stale a published page can look; see PATCH.md.
+ * stale a published page can look.
  */
 export type WorkersCachePurgeContext = {
   exports?: unknown;
@@ -82,7 +82,7 @@ export async function purgeWorkersCache(
       JSON.stringify({
         message: "edge cache purge unavailable on EdgeOne",
         detail:
-          "no Workers ctx.exports.App.purgeCache on this runtime; EdgeOne CreatePurgeTask is not wired up yet (see PATCH.md). The edge copy stays cached until its TTL expires.",
+          "no Workers ctx.exports.App.purgeCache on this runtime; EdgeOne CreatePurgeTask is not wired up yet. The edge copy stays cached until its TTL expires.",
         target,
       }),
     );
@@ -116,7 +116,7 @@ export async function purgeEdgeCacheBestEffort(
     console.warn(
       JSON.stringify({
         message:
-          "edge cache purge unavailable on this runtime (EdgeOne); the edge copy expires by TTL only — not an error, see PATCH.md",
+          "edge cache purge unavailable on this runtime (EdgeOne); the edge copy expires by TTL only — not an error",
         target,
       }),
     );
